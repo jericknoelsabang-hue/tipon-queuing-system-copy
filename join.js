@@ -1,7 +1,7 @@
 /* tipón TAWAG public recruitment/member registration; no staff navigation. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id),C=window.TIPON_CONFIG||{},VERSION='federation-v14',COMPATIBLE=new Set(['federation-v7','federation-v8','federation-v9','federation-v10','federation-v11','federation-v12','federation-v13','federation-v14']);
-let service='recruitment',seq=0,memberAvailable=true,servicesLoaded=false,recruitmentAvailable=false,submitting=false;
+let service='recruitment',seq=0,memberAvailable=true,servicesLoaded=false,recruitmentAvailable=false,submitting=false,servicesStarted=false;
 const apiUrl=()=>{
   const candidates=[new URLSearchParams(location.search).get('api'),localStorage.getItem('tqApi'),C.backendUrl];
   return candidates.find(value=>value&&value!==C.previousBackendUrl)||'';
@@ -39,14 +39,55 @@ function choose(next){
  $('position').required=recruitment;$('transaction').required=recruitment;$('concern').required=!recruitment;
  $('submit').textContent='GET QUEUE NUMBER';clear();updateSubmitAvailability();
 }
+$('onlineAppliedYes').onclick=()=>{
+ $('onlineChoice').classList.add('hide');
+ $('onlineCheckInForm').classList.remove('hide');
+ $('entry').classList.add('hide');
+ $('progressSteps').classList.add('hide');
+ $('onlineQueueNumber').focus();
+};
+$('onlineAppliedNo').onclick=()=>{
+ $('onlineCheckIn').classList.add('hide');
+ $('entry').classList.remove('hide');
+ $('progressSteps').classList.remove('hide');
+ $('step1').classList.add('on');$('step2').classList.remove('on');
+ clear();choose('recruitment');
+ if(!servicesStarted){servicesStarted=true;void loadTransactions();}
+};
+$('onlineCheckInBack').onclick=()=>{
+ $('onlineCheckInForm').classList.add('hide');
+ $('onlineChoice').classList.remove('hide');
+ $('onlineQueueNumber').value='';
+ $('onlineQueueNumber').disabled=false;
+ $('onlineCheckInDone').disabled=false;
+ $('onlineCheckInStatus').className='message hide';
+ $('onlineCheckInStatus').textContent='';
+};
 $('onlineCheckInForm').onsubmit=async event=>{
- event.preventDefault();const button=$('onlineCheckInDone'),status=$('onlineCheckInStatus');
- if(button.disabled)return;button.disabled=true;button.textContent='Checking in…';status.textContent='';
+ event.preventDefault();
+ const button=$('onlineCheckInDone'),status=$('onlineCheckInStatus');
+ if(button.disabled)return;
+ let completed=false;
+ button.disabled=true;button.textContent='Checking in…';
+ status.className='message hide';status.textContent='';
  try{
-  const result=await window.onlineRequest('checkInNumber',{number:$('onlineQueueNumber').value.trim().toUpperCase()});
-  status.textContent=result.number+' — '+(result.alreadyCheckedIn?'Already checked in.':'Check-in complete. Your number is now in Done Pre-check.')+' Please wait for your number to be called.';
- }catch(error){status.textContent=error.message||'Check-in failed. Please try again.';}
- finally{button.disabled=false;button.textContent='Done';}
+  if(typeof window.onlineRequest!=='function')throw Error('Online check-in connection is not ready. Please reload this page.');
+  const number=$('onlineQueueNumber').value.trim().toUpperCase();
+  if(!number)throw Error('Enter your online queue number.');
+  const result=await window.onlineRequest('checkInNumber',{number});
+  if(!result||result.ok===false||!result.number)throw Error(result?.error||'The queue number could not be checked in.');
+  completed=true;
+  $('onlineQueueNumber').disabled=true;
+  $('onlineCheckInBack').classList.add('hide');
+  status.className='message ok';
+  status.textContent=result.number+' — '+(result.alreadyCheckedIn?'Already checked in. Your queue is in Done Pre-check.':'Check-in complete. Your queue is now in Done Pre-check.')+' Please wait for your number to be called.';
+ }catch(error){
+  status.className='message';
+  status.textContent=error.message||'Check-in failed. Please try again.';
+ }finally{
+  button.textContent='Done';
+  button.disabled=completed;
+ }
 };
 $('chooseRecruitment').onclick=()=>choose('recruitment');
 $('chooseMember').onclick=()=>choose('member');
@@ -144,5 +185,5 @@ async function loadTransactions(){
 });
 // Start every new applicant entry without a selected transaction.
 $('transaction').value='';
-choose('recruitment');void loadTransactions();
+choose('recruitment');
 })();
