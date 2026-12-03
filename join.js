@@ -39,6 +39,15 @@ function choose(next){
  $('position').required=recruitment;$('transaction').required=recruitment;$('concern').required=!recruitment;
  $('submit').textContent='GET QUEUE NUMBER';clear();updateSubmitAvailability();
 }
+$('onlineCheckInForm').onsubmit=async event=>{
+ event.preventDefault();const button=$('onlineCheckInDone'),status=$('onlineCheckInStatus');
+ if(button.disabled)return;button.disabled=true;button.textContent='Checking in…';status.textContent='';
+ try{
+  const result=await window.onlineRequest('checkInNumber',{number:$('onlineQueueNumber').value.trim().toUpperCase()});
+  status.textContent=result.number+' — '+(result.alreadyCheckedIn?'Already checked in.':'Check-in complete. Your number is now in Done Pre-check.')+' Please wait for your number to be called.';
+ }catch(error){status.textContent=error.message||'Check-in failed. Please try again.';}
+ finally{button.disabled=false;button.textContent='Done';}
+};
 $('chooseRecruitment').onclick=()=>choose('recruitment');
 $('chooseMember').onclick=()=>choose('member');
 function receipt(ticket,duplicate=false){

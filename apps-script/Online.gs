@@ -147,6 +147,7 @@ function onlineTiponProfile_(ticket,apps,answersSheet) {
 }
 
 function onlineGetTiponForm_(d,apps,answersSheet) {
+  onlineStaff_();
   const ticket=onlineActiveTiponTicket_(d);
   const stored=onlineTiponProfile_(ticket,apps,answersSheet),profile=stored.profile;
   const fields=onlineFields_();
@@ -156,6 +157,7 @@ function onlineGetTiponForm_(d,apps,answersSheet) {
 }
 
 function onlineTiponFormStatus_(d,apps,answersSheet) {
+  onlineStaff_();
   const ticket=onlineActiveTiponTicket_(d),stored=onlineTiponProfile_(ticket,apps,answersSheet);
   return {id:ticket.id,saved:Boolean(stored.profile['Photo URL']&&stored.profile['Signature URL']),recordExists:stored.recordIndex>=0};
 }
@@ -336,9 +338,7 @@ function onlinePdfTemplateFor_(templates,transaction) {
   const code=String(transaction||'').toUpperCase();
   const exact=templates.filter(item=>item.type===code),both=templates.filter(item=>item.type==='BOTH');
   const matches=exact.length?exact:both;
-  if(!matches.length)return null;
-  if(matches.length>1)throw Error('More than one active PDF template matches '+code+'. Keep only one active template for each transaction type.');
-  return matches[0];
+  return matches;
 }
 
 function onlineSavePdfTemplate_(d,props,sheet) {
@@ -364,7 +364,7 @@ function onlineSavePdfTemplate_(d,props,sheet) {
   try{file=DriveApp.getFileById(fileId)}catch(e){throw Error('The template file could not be opened. Check its Drive ID and permissions.')}
   if(file.getMimeType()!=='application/vnd.google-apps.document')throw Error('Use a Google Docs template or upload a Word document for conversion.');
   const activeRows=onlineRead_(sheet);
-  activeRows.forEach((row,index)=>{if(String(row[5]).toUpperCase()!=='FALSE')sheet.getRange(index+2,6).setValue(false)});
+  activeRows.forEach((row,index)=>{if(String(row[0]).trim().toUpperCase()===code&&String(row[5]).toUpperCase()!=='FALSE')sheet.getRange(index+2,6).setValue(false)});
   sheet.appendRow([code,type,fileId,file.getName(),' ',true,new Date().toISOString(),naming]);
   SpreadsheetApp.flush();
   return {ok:true,template:{code,type,name:file.getName(),label,namingConvention:naming,fileId}};
@@ -373,19 +373,16 @@ function onlineSavePdfTemplate_(d,props,sheet) {
 function onlinePdfStatuses_(d,data) {
   const tickets=Array.isArray(d.tickets)?d.tickets.slice(0,100):[];
   const answers=data.getSheetByName('ONLINE_APPLICATIONS'),log=data.getSheetByName(ONLINE_PDF_LOG_SHEET),templates=onlinePdfTemplateRows_(data.getSheetByName(ONLINE_PDF_TEMPLATES_SHEET));
-  const result={};
+  const result={},history=onlineRead_(log);
   for(const ticket of tickets){
     const id=String(ticket?.ticketId||''),queueNo=String(ticket?.queueNo||''),transaction=String(ticket?.transaction||'').toUpperCase();
     if(!/^[a-f0-9-]{36}$/i.test(id)||!new RegExp('^(?:OL)?'+transaction+'[-_]').test(queueNo)||!['NH','RH'].includes(transaction))continue;
-    const logged=onlineFindHeaderRow_(log,'Ticket ID',id),generated=logged?.row;
-    if(generated&&String(generated[8]).toLowerCase()==='generated'){
-      result[id]={status:'Generated',url:String(generated[6]||''),templateCode:String(generated[3]||''),available:false};continue;
-    }
-    const answer=onlineFindHeaderRow_(answers,'Queue Number',queueNo),template=onlinePdfTemplateFor_(templates,transaction);
-    const answerStatus=answer&&answer.headers.includes('PDF Generation Status')?String(answer.row[answer.headers.indexOf('PDF Generation Status')]||''):'';
-    const answerUrl=answer&&answer.headers.includes('Generated PDF URL')?String(answer.row[answer.headers.indexOf('Generated PDF URL')]||''):'';
-    if(answerStatus.toLowerCase()==='generated'&&answerUrl){result[id]={status:'Generated',url:answerUrl,templateCode:answer.row[answer.headers.indexOf('Generated PDF Template Code')]||'',available:false};continue}
-    result[id]={status:!answer?'Tipon Form missing':!template?'Template not configured':'Not generated',url:'',templateCode:template?.code||'',available:Boolean(answer&&template)};
+    const wanted=onlinePdfTemplateFor_(templates,transaction);
+    const done=history.filter(row=>String(row[0])===id&&String(row[8]).toLowerCase()==='generated');
+    const complete=wanted.length>0&&wanted.every(t=>done.some(row=>String(row[3])===t.code));
+    const answer=onlineFindHeaderRow_(answers,'Queue Number',queueNo);
+    result[id]={status:complete?'Generated':!answer?'Tipon Form missing':!wanted.length?'Template not configured':done.length?'Partially generated':'Not generated',available:!complete&&!!answer&&wanted.length>0,url:complete?done[0][6]:'',templateCode:wanted.map(t=>t.code).join(', ')};
+
   }
   return result;
 }
@@ -415,17 +412,18 @@ function onlineGeneratePdfs_(d,props,data) {
     if(!/^[a-f0-9-]{36}$/i.test(id)||!['NH','RH'].includes(transaction)||!new RegExp('^(?:OL)?'+transaction+'[-_]').test(queueNo))throw Error('Only completed New Hire and Rehire queue numbers can be generated.');
     const queueMatch=queue.getLastRow()>1?queue.getRange(2,1,queue.getLastRow()-1,1).createTextFinder(id).matchEntireCell(true).findNext():null;
     if(!queueMatch||String(queue.getRange(queueMatch.getRow(),9).getDisplayValue()).toUpperCase()!=='COMPLETED')throw Error(queueNo+' is not in Completed Queue.');
-    const existing=onlineRead_(log).find(row=>String(row[0])===id&&String(row[8]).toLowerCase()==='generated');
-    if(existing)throw Error(queueNo+' already has a generated PDF.');
+    const completed=onlineRead_(log).filter(row=>String(row[0])===id&&String(row[8]).toLowerCase()==='generated');
     const answer=onlineFindHeaderRow_(answers,'Queue Number',queueNo);
     if(!answer)throw Error('No ONLINE_APPLICATIONS form data was found for '+queueNo+'.');
-    const template=onlinePdfTemplateFor_(templates,transaction);
-    if(!template)throw Error('No active PDF template is configured for '+transaction+'.');
+    const selected=onlinePdfTemplateFor_(templates,transaction);
+    if(!selected.length)throw Error('No active PDF template is configured for '+transaction+'.');
     const root=DriveApp.getFolderById(ONLINE_PDF_ROOT_FOLDER_ID);
     const name=String(answer.row[answerHeaders.indexOf('Applicant Name')]||queueNo).replace(/[\\/:*?"<>|#]+/g,' ').replace(/\s+/g,' ').trim().slice(0,90)||queueNo;
     let applicantFolderIterator=root.getFoldersByName(name),folder=applicantFolderIterator.hasNext()?applicantFolderIterator.next():root.createFolder(name);
     if([DriveApp.Access.ANYONE,DriveApp.Access.ANYONE_WITH_LINK].includes(folder.getSharingAccess()))throw Error('Applicant PDF folders must use restricted sharing.');
     const privateFolderId=props.getProperty('ONLINE_FOLDER');
+    for(const template of selected){
+    if(completed.some(row=>String(row[3])===template.code))continue;
     const working=DriveApp.getFileById(template.fileId).makeCopy('TIPON-TEMP-'+queueNo+'-'+Date.now(),privateFolderId?DriveApp.getFolderById(privateFolderId):root);
     let pdfFile;
     try{
@@ -434,24 +432,22 @@ function onlineGeneratePdfs_(d,props,data) {
       onlineReplaceTemplate_(working.getId(),profile);
       const convention=String(template.namingConvention||'{{Applicant Name}} - {{Queue Number}} - Pre-employment Requirements');
       let pdfName=convention.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(_,key)=>String(profile[key]||''));
-      if (/_EMPLOYEENO$/i.test(convention)) {
-        const key = Object.keys(profile).find(key => /^employee(no|number|id)$/.test(key.toLowerCase().replace(/[^a-z0-9]/g,'')) && String(profile[key]).trim());
-        if (!key) throw Error('Enter the employee number in the applicant record before generating this PDF.');
-        pdfName = pdfName.replace(/EMPLOYEENO$/i, () => String(profile[key]).trim());
-      }
+      if(pdfName.endsWith('_'))pdfName+=profile['Employee Number']||queueNo;
       pdfName=pdfName.replace(/[\\/:*?"<>|#]+/g,' ').replace(/\s+/g,' ').trim().replace(/\.pdf$/i,'').slice(0,140)||name+' - '+queueNo+' - Pre-employment Requirements';
       pdfFile=folder.createFile(working.getAs(MimeType.PDF).setName(pdfName+'.pdf'));
     }catch(error){working.setTrashed(true);throw error}
     working.setTrashed(true);
     const stamp=new Date().toISOString(),ref=appRefColumn>=0?String(answer.row[appRefColumn]||''):'';
     log.appendRow([id,queueNo,ref,template.code,transaction,pdfFile.getId(),pdfFile.getUrl(),stamp,'Generated']);
-    const extra={'PDF Generation Status':'Generated','Generated PDF URL':pdfFile.getUrl(),'Generated PDF At':stamp,'Generated PDF Template Code':template.code};
+    }
+    const codes=selected.map(t=>t.code).join(', ');
+    const extra={'PDF Generation Status':'Generated','Generated PDF URL':folder.getUrl(),'Generated PDF At':new Date().toISOString(),'Generated PDF Template Code':codes};
     let lastCol=answers.getLastColumn(),headers=answerHeaders;
     const added=Object.keys(extra).filter(key=>!headers.includes(key));
     if(added.length){answers.getRange(1,lastCol+1,1,added.length).setValues([added]);headers=headers.concat(added);lastCol+=added.length}
     const updates=Object.keys(extra).map(key=>[headers.indexOf(key)+1,extra[key]]);
     updates.forEach(([col,value])=>answers.getRange(answer.sheetRow,col).setValue(value));
-    generated.push({ticketId:id,queueNo,url:pdfFile.getUrl(),templateCode:template.code,status:'Generated'});
+    generated.push({ticketId:id,queueNo,url:folder.getUrl(),templateCode:codes,status:'Generated'});
   }
   SpreadsheetApp.flush();
   return {ok:true,generated};
@@ -484,9 +480,9 @@ function onlineQueueView_(params) {
 function onlineQueue(action, input) {
   const d=input||{};
   if (action==='fields') return onlineFields_();
-  const staffActions=['list','complete','onsiteCheckIn','deleteApplication','getTiponForm','tiponFormStatus','saveTiponForm','readStaff','onsiteLink','download','sendMessage','listPdfTemplates','savePdfTemplate','deletePdfTemplate','getPdfStatuses','generatePdfs'];
+  const staffActions=['list','getDocuments','uploadDocuments','complete','onsiteCheckIn','deleteApplication','getTiponForm','tiponFormStatus','saveTiponForm','readStaff','onsiteLink','download','sendMessage','listPdfTemplates','savePdfTemplate','deletePdfTemplate','getPdfStatuses','generatePdfs'];
   const staff=staffActions.includes(action)?onlineStaff_():'';
-  const mutations=['submit','upload','complete','onsiteCheckIn','book','arrive','confirmArrival','saveTiponForm','sendMessage','sendApplicantMessage','savePdfTemplate','deletePdfTemplate','generatePdfs'];
+  const mutations=['checkInNumber','uploadDocuments','submit','upload','complete','onsiteCheckIn','book','arrive','confirmArrival','saveTiponForm','sendMessage','sendApplicantMessage','savePdfTemplate','deletePdfTemplate','generatePdfs'];
   const lock=mutations.includes(action)?LockService.getScriptLock():null;
   if(lock) lock.waitLock(20000);
   try { return onlineOperate_(action,d,staff); }
@@ -496,20 +492,24 @@ function onlineQueue(action, input) {
 function onlineOperate_(action,d,staff) {
   const props=PropertiesService.getScriptProperties();
   const data=ss_();
+  if(action==='listPdfTemplates'){const sheet=data.getSheetByName(ONLINE_PDF_TEMPLATES_SHEET);return sheet?onlinePdfTemplateRows_(sheet):[]}
   const apps=data.getSheetByName(ONLINE_RECORDS_SHEET);
-  const answersSheet=data.getSheetByName('ONLINE_APPLICATIONS');
-  if(action==='tiponFormStatus')return onlineTiponFormStatus_(d,apps,answersSheet);
-  if(action==='getTiponForm')return onlineGetTiponForm_(d,apps,answersSheet);
   const files=data.getSheetByName(ONLINE_DOCUMENTS_SHEET);
   const messages=data.getSheetByName(ONLINE_MESSAGES_SHEET);
   if(!apps||!files||!messages) throw Error('Run initializeOnlineQueue() before using Online Recruitment.');
+  const answersSheet=data.getSheetByName('ONLINE_APPLICATIONS');
+  if(action==='tiponFormStatus')return onlineTiponFormStatus_(d,apps,answersSheet);
+  if(action==='getTiponForm')return onlineGetTiponForm_(d,apps,answersSheet);
   if(['listPdfTemplates','savePdfTemplate','deletePdfTemplate','getPdfStatuses','generatePdfs'].includes(action))onlineEnsurePdfInfrastructure_(props,data);
-  if(action==='listPdfTemplates')return onlinePdfTemplateRows_(data.getSheetByName(ONLINE_PDF_TEMPLATES_SHEET)).map(({code,type,name,fileId,folderId,namingConvention})=>({code,type,name,fileId,folderId,namingConvention}));
+
   if(action==='savePdfTemplate')return onlineSavePdfTemplate_(d,props,data.getSheetByName(ONLINE_PDF_TEMPLATES_SHEET));
   if(action==='deletePdfTemplate'){
-    const code=String(d.code||'').trim().toUpperCase(),sheet=data.getSheetByName(ONLINE_PDF_TEMPLATES_SHEET),rows=onlineRead_(sheet),index=rows.findIndex(row=>String(row[0]).toUpperCase()===code&&String(row[5]).toUpperCase()!=='FALSE');
-    if(index<0)throw Error('Active PDF template not found.');
-    sheet.getRange(index+2,6).setValue(false);return {ok:true,code};
+    const code=String(d.code||'').trim().toUpperCase();
+    if(!code)throw Error('Select a template to delete.');
+    const sheet=data.getSheetByName(ONLINE_PDF_TEMPLATES_SHEET);
+    const index=onlineRead_(sheet).findIndex(row=>String(row[0]).trim().toUpperCase()===code&&String(row[5]).toUpperCase()!=='FALSE'&&(!d.fileId||String(row[2])===String(d.fileId)));
+    if(index>=0)sheet.deleteRow(index+2);
+    return {ok:true,code};
   }
   if(action==='getPdfStatuses')return onlinePdfStatuses_(d,data);
   if(action==='generatePdfs')return onlineGeneratePdfs_(d,props,data);
@@ -518,16 +518,42 @@ function onlineOperate_(action,d,staff) {
   const now=new Date(), today=day_();
   if(action==='onsiteLink') return url+'?online=onsite&site='+props.getProperty('ONLINE_ONSITE_KEY');
   const fileList=id=>onlineRead_(files).filter(file=>file[0]===id);
+  if(action==='getTiponForm')return onlineGetTiponForm_(d,all,answersSheet);
   if(action==='saveTiponForm')return onlineSaveTiponForm_(props,d,apps,answersSheet);
+  if(action==='checkInNumber'){
+    const number=String(d.number||'').trim().toUpperCase();
+    if(!/^OL(?:NH|RH)-\d{6,}$/.test(number))throw Error('Enter your complete online queue number, for example OLNH-000003.');
+    const index=all.findIndex(row=>!row._deleted&&row[6]!=='Deleted'&&String(row[9]).toUpperCase()===number);
+    if(index<0)throw Error('Queue number not found. Check your screenshot and try again.');
+    return onlineCheckInNumber_(data,apps,all[index],index,props);
+  }
+  if(['getDocuments','uploadDocuments','download'].includes(action)){
+    if(!staff)throw Error('Sign in with an authorized recruiter Google account.');
+    const application=all.find(row=>row[0]===d.id&&!row._deleted&&row[6]!=='Deleted');
+    const queue=data.getSheetByName(CFG.queue);
+    const ticket=queue&&queue.getLastRow()>1?queue.getRange(2,1,queue.getLastRow()-1,1).createTextFinder(String(d.id||'')).matchEntireCell(true).findNext():null;
+    if(!application&&!ticket)throw Error('Applicant record unavailable.');
+    const id=String(d.id);
+    if(action==='getDocuments')return fileList(id).map(file=>({id:file[1],name:file[2]}));
+    if(action==='download'){
+      const file=fileList(id).find(doc=>doc[1]===d.file);
+      if(!file)throw Error('Document unavailable.');
+      const blob=DriveApp.getFileById(file[1]).getBlob();
+      return {name:file[2],mime:blob.getContentType(),data:Utilities.base64Encode(blob.getBytes())};
+    }
+    if(!ticket||String(queue.getRange(ticket.getRow(),9).getValue())!=='COMPLETED')throw Error('Additional documents can be uploaded from Completed Queue.');
+    const incoming=Array.isArray(d.files)?d.files:[];
+    if(!incoming.length||incoming.length>5||fileList(id).length+incoming.length>30)throw Error('Upload one to five files at a time, up to 30 documents per applicant.');
+    for(const file of onlineFiles_(props,incoming))onlineWrite_(files,[id,file.getId(),file.getName()]);
+    if(application)saveOnlineApplicantAnswers_(props,application);
+    return {ok:true,files:fileList(id).map(file=>({id:file[1],name:file[2]}))};
+  }
   if(action==='list') {
     const docs=onlineRead_(files),queue=data.getSheetByName(CFG.queue),checkedIn=new Set();
     if(queue&&queue.getLastRow()>1){
-      const lastRow=queue.getLastRow(),dateCells=queue.getRange(2,2,lastRow-1,1).getValues();
-      const firstToday=dateCells.findIndex(cell=>dayCell_(cell[0])===today);
-      if(firstToday>=0){
-        const queueRows=queue.getRange(firstToday+2,1,lastRow-firstToday-1,18).getDisplayValues();
-        queueRows.forEach(queueRow=>{if(String(queueRow[16]||'').trim().toUpperCase()==='YES')checkedIn.add(String(queueRow[0]||''))});
-      }
+      queue.getRange(2,1,queue.getLastRow()-1,18).getDisplayValues().forEach(queueRow=>{
+        if(String(queueRow[16]).toUpperCase()==='YES'||['SERVING','COMPLETED'].includes(queueRow[8]))checkedIn.add(String(queueRow[0]));
+      });
     }
     return all.filter(row=>!row._deleted&&row[6]!=='Deleted').slice().reverse().map(row=>({id:row[0],date:row[2],transaction:row[3],name:row[4],stage:row[6],
       appointment:row[7],number:row[9],onsiteDone:checkedIn.has(String(row[0])),files:docs.filter(file=>file[0]===row[0]).map(file=>({name:file[2],id:file[1]}))}));
@@ -539,7 +565,7 @@ function onlineOperate_(action,d,staff) {
     const existing=all.find(row=>row[1]===digest&&!row._deleted&&row[6]!=='Deleted');
     if(existing){
       saveOnlineApplicantAnswers_(props,existing);
-      return {url:url+'?online=applicant&case='+d.token};
+      return {url:url+'?online=applicant&case='+d.token,number:existing[9]};
     }
     const profile={};
     const copiedFields=onlineFields_().filter(field=>field.id);
@@ -565,11 +591,13 @@ function onlineOperate_(action,d,staff) {
     const saved=onlineFiles_(props,d.files);
     try {
       for(const file of saved) onlineWrite_(files,[record,file.getId(),file.getName()]);
-      const applicationRow=[record,digest,now.toISOString(),d.transaction,name,JSON.stringify(profile),'Review','','',''];
+      const sequence=all.reduce((max,app)=>Math.max(max,Number(app[8])||0),0)+1;
+      const number='OL'+d.transaction+'-'+String(sequence).padStart(6,'0');
+      const applicationRow=[record,digest,now.toISOString(),d.transaction,name,JSON.stringify(profile),'Queued','',sequence,number];
       onlineWrite_(apps,applicationRow);
       saveOnlineApplicantAnswers_(props,applicationRow);
     } catch(error) { for(const file of saved) file.setTrashed(true); throw error; }
-    return {url:url+'?online=applicant&case='+d.token};
+    return {url:url+'?online=applicant&case='+d.token,number:apps.getRange(apps.getLastRow(),10).getDisplayValue()};
   }
   const idx=staff?all.findIndex(row=>row[0]===d.id&&!row._deleted&&row[6]!=='Deleted'):(/^[a-f0-9]{64}$/.test(String(d.token||''))?all.findIndex(row=>row[1]===onlineDigest_(d.token)&&!row._deleted&&row[6]!=='Deleted'):-1);
   if(idx<0) throw Error('Application link unavailable.');
@@ -701,7 +729,7 @@ function onlineBridge_(channel, staff) {
   if(!/^[a-f0-9-]{36}$/.test(channel))throw Error('Invalid Online Queue connection.');
   const html=`<!doctype html><meta charset="utf-8"><title>TIPON Online Queue data connection</title><script>
     const channel=${JSON.stringify(channel)}, origin='https://jericknoelsabang-hue.github.io';
-    const allowed=${JSON.stringify(staff?['list','complete','onsiteCheckIn','deleteApplication','getTiponForm','tiponFormStatus','saveTiponForm','readStaff','onsiteLink','download','sendMessage','listPdfTemplates','savePdfTemplate','deletePdfTemplate','getPdfStatuses','generatePdfs']:['fields','submit','read','upload','book','arrive','confirmArrival','sendApplicantMessage'])};
+    const allowed=${JSON.stringify(staff?['list','getDocuments','uploadDocuments','complete','onsiteCheckIn','deleteApplication','getTiponForm','tiponFormStatus','saveTiponForm','readStaff','onsiteLink','download','sendMessage','listPdfTemplates','savePdfTemplate','deletePdfTemplate','getPdfStatuses','generatePdfs']:['fields','checkInNumber','submit','read','upload','book','arrive','confirmArrival','sendApplicantMessage'])};
     const pages=window.top!==window?window.top:window.opener;
     if(pages){
       window.addEventListener('message',event=>{
@@ -777,4 +805,52 @@ function backfillOnlineApplicantAnswers() {
     for(const row of applications)saveOnlineApplicantAnswers_(props,row,destination);
     return {applications:applications.length};
   }finally{try{SpreadsheetApp.flush();}finally{lock.releaseLock();}}
+}
+
+// A queue number is a check-in reference, never authorization to read applicant data.
+function onlineCheckInNumber_(book,apps,row,index,props){
+  const queue=book.getSheetByName(CFG.queue),tx=findTx_(book,row[3]),today=day_(),now=new Date();
+  if(!queue||!tx)throw Error('This recruitment transaction is not available. Please ask reception.');
+  const match=queue.getLastRow()>1?queue.getRange(2,1,queue.getLastRow()-1,1).createTextFinder(String(row[0])).matchEntireCell(true).findNext():null;
+  let queueRow,existing;
+  if(match){
+    queueRow=match.getRow();existing=queue.getRange(queueRow,1,1,20).getValues()[0];
+    if(['SERVING','COMPLETED'].includes(String(existing[8]))||String(existing[16]).toUpperCase()==='YES'){
+      if(row[6]!=='Arrived'){
+        apps.getRange(index+2,7).setValue('Arrived');row[6]='Arrived';saveOnlineApplicantAnswers_(props,row);
+      }
+      return {ok:true,number:row[9],alreadyCheckedIn:true};
+    }
+    if(dayCell_(existing[1])!==today)throw Error('This number was already checked in on a previous date. Please ask reception.');
+    if(String(existing[8])!=='WAITING')throw Error('Please ask reception to check this queue number.');
+  }else{
+    const entry=[row[0],today,now,row[9],row[3],tx.name,"'"+row[4],'Online recruitment','WAITING','','','','','','','','','','',''];
+    queue.appendRow(entry);queueRow=queue.getLastRow();
+  }
+  // Commit the queue first; a retry repairs the mirrored application stage.
+  queue.getRange(queueRow,12).setValue(now);
+  queue.getRange(queueRow,17,1,2).setValues([['YES','Online QR check-in']]);
+  apps.getRange(index+2,7).setValue('Arrived');row[6]='Arrived';
+  saveOnlineApplicantAnswers_(props,row);
+  try{logEvent_(book,queue.getRange(queueRow,1,1,20).getValues()[0],'ONLINE QR CHECK-IN',now,'','','Online QR check-in','')}catch(error){Logger.log(error)}
+  CacheService.getScriptCache().removeAll(['TIPON_STATE_display','TIPON_STATE_staff','TIPON_STATE_setup']);
+  return {ok:true,number:row[9]};
+}
+
+// One-time, staff-only migration: keep existing numbers and assign missing ones.
+function migrateOnlineQueueNumbers(){
+  onlineStaff_();
+  const lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+    const book=ss_(),sheet=book.getSheetByName(ONLINE_RECORDS_SHEET),props=PropertiesService.getScriptProperties();
+    const rows=onlineMergeSheetAnswers_(onlineRead_(sheet),book.getSheetByName('ONLINE_APPLICATIONS'));
+    let sequence=rows.reduce((max,row)=>Math.max(max,Number(row[8])||0),0),updated=0;
+    rows.forEach((row,index)=>{
+      if(row._deleted||row[6]==='Deleted'||row[9]||!['Review','Ready to book'].includes(row[6]))return;
+      row[6]='Queued';row[7]='';row[8]=++sequence;row[9]='OL'+row[3]+'-'+String(sequence).padStart(6,'0');
+      sheet.getRange(index+2,7,1,4).setValues([[row[6],row[7],row[8],row[9]]]);
+      saveOnlineApplicantAnswers_(props,row);updated++;
+    });
+    Logger.log(JSON.stringify({ok:true,updated}));return {ok:true,updated};
+  }finally{try{SpreadsheetApp.flush()}finally{lock.releaseLock()}}
 }

@@ -259,18 +259,18 @@ function onlineQueueDate(value,withTime=false){
   return new Intl.DateTimeFormat('en-PH',options).format(date);
 }
 function onlineQueueStage(value){
-  return value==='Arrived'?'Arrived at office':value==='Ready to book'?'Ready to book':value||'—';
+  return value==='Queued'?'Waiting for office check-in':value==='Arrived'?'Arrived at office':value==='Ready to book'?'Ready to book':value||'—';
 }
 function renderOnlineQueueRows(){
   const body=$('onlineQueueBody'),count=$('onlineQueueShowing'),statusNode=$('onlineStaffStatus');
   if(!body)return;
-  const rows=(Array.isArray(onlineApplications)?onlineApplications:[]).filter(row=>row.stage!=='Review');
+  const rows=(Array.isArray(onlineApplications)?onlineApplications:[]).filter(row=>!row.onsiteDone&&!['Deleted','Completed'].includes(row.stage));
   body.innerHTML=rows.length?rows.map(row=>{
     const files=Array.isArray(row.files)?row.files:[];
     const rawAppointment=String(row.appointment||'');
     const appointment=rawAppointment?onlineQueueDate(rawAppointment.length===16?rawAppointment+':00+08:00':rawAppointment,rawAppointment.length>10):'—';
-    return '<tr><td>'+esc(onlineQueueDate(row.date,true))+'</td><td><b>'+esc(row.number||'—')+'</b></td><td><b>'+esc(row.name||'—')+'</b></td><td>'+esc(row.transaction==='NH'?'New Hire':row.transaction==='RH'?'Rehire':row.transaction||'—')+'</td><td>'+esc(appointment)+'</td><td>'+esc(onlineQueueStage(row.stage))+'</td><td><div class="online-queue-actions"><button class="btn sm ghost" type="button" data-online-view="'+esc(row.id)+'">View</button><span class="small-muted">'+files.length+' file(s)</span></div></td></tr>';
-  }).join(''):'<tr><td colspan="7" class="empty">No completed online applications yet. Completed reviews will appear here.</td></tr>';
+    return '<tr><td>'+esc(onlineQueueDate(row.date,true))+'</td><td><b>'+esc(row.number||'—')+'</b></td><td><b>'+esc(row.name||'—')+'</b></td><td>'+esc(row.transaction==='NH'?'New Hire':row.transaction==='RH'?'Rehire':row.transaction||'—')+'</td><td>'+esc(onlineQueueStage(row.stage))+'</td><td><div class="online-queue-actions"><button class="btn sm ghost" type="button" data-online-view="'+esc(row.id)+'">View</button><span class="small-muted">'+files.length+' file(s)</span></div></td></tr>';
+  }).join(''):'<tr><td colspan="6" class="empty">No online applicants waiting to check in.</td></tr>';
   if(count)count.textContent='Showing '+(rows.length?1:0)+'–'+rows.length+' of '+rows.length;
   if(statusNode){
     if(onlineQueueError)statusNode.textContent='Online Queue connection issue: '+onlineQueueError;
@@ -446,10 +446,10 @@ function queueTables(){
       const pdf=completedPdfStatus.get(String(x.ticketId))||{status:isPdfEligible(x)?'Checking…':'Not eligible',available:false};
       const selectable=key==='completed'&&isPdfEligible(x)&&pdf.available;
       const extra=key==='done'?'<td>'+esc(x.precheckedBy||'—')+'</td>':
-        key==='completed'?'<td>'+esc(x.precheckedBy||'—')+'</td><td>'+esc(x.recruiter||'—')+'</td><td class="completed-remarks">'+esc(x.remarks||'—')+'</td><td class="pdf-select-cell"><input type="checkbox" data-pdf-select value="'+esc(x.ticketId)+'" aria-label="Select '+esc(x.queueNo)+' for PDF"'+(selectable?'':' disabled')+(completedPdfSelection.has(String(x.ticketId))?' checked':'')+'></td><td>'+(pdf.url?'<a href="'+esc(pdf.url)+'" target="_blank" rel="noopener">Generated</a>':esc(pdf.status))+'</td>':'';
+        key==='completed'?'<td>'+esc(x.precheckedBy||'—')+'</td><td>'+esc(x.recruiter||'—')+'</td><td class="completed-remarks">'+esc(x.remarks||'—')+'</td><td><button type="button" class="btn sm ghost" data-doc-upload="'+esc(x.ticketId)+'">Upload</button></td><td class="pdf-select-cell"><input type="checkbox" data-pdf-select value="'+esc(x.ticketId)+'" aria-label="Select '+esc(x.queueNo)+' for PDF"'+(selectable?'':' disabled')+(completedPdfSelection.has(String(x.ticketId))?' checked':'')+'></td><td>'+(pdf.url?'<a href="'+esc(pdf.url)+'" target="_blank" rel="noopener">Generated</a>':esc(pdf.status))+'</td>':'';
       return '<tr>'+base+extra+'</tr>';
     }).join('');
-    const columns=key==='completed'?10:key==='done'?6:5;
+    const columns=key==='completed'?11:key==='done'?6:5;
     const emptyText=key==='wait'?'waiting':key==='done'?'done Pre-check':'completed';
     $(bodyId).innerHTML=rows.length?cells:'<tr><td colspan="'+columns+'" class="empty">No '+emptyText+' applicants or members.</td></tr>';
     $(label+'Showing').textContent='Showing '+(count?p*size+1:0)+'–'+Math.min((p+1)*size,count)+' of '+count;
@@ -1411,12 +1411,12 @@ $('completedTransactionFilter').addEventListener('change',()=>{completedFilterTr
 $('ct').addEventListener('change',event=>{const input=event.target.closest('[data-pdf-select]');if(!input)return;if(input.checked)completedPdfSelection.add(input.value);else completedPdfSelection.delete(input.value);bindCompletedPdfControls(filteredCompleted())});
 $('onlineQueueRefresh').onclick=()=>void refreshOnlineQueue(true);
 $('onlineQueueBody').addEventListener('click',event=>{
-  const details=event.target.closest('[data-online-view]');
-  if(details){
-    const detailUrl=new URL('online-staff.html',C.pagesUrl||location.href);
-    detailUrl.searchParams.set('case',details.dataset.onlineView);
-    window.open(detailUrl.href,'_blank','noopener');
-  }
+  const button=event.target.closest('[data-online-view]');
+  if(button)void openApplicantDocuments(button.dataset.onlineView,false);
+});
+$('ct').addEventListener('click',event=>{
+  const button=event.target.closest('[data-doc-upload]');
+  if(button)void openApplicantDocuments(button.dataset.docUpload,true);
 });
 const full=$('fullscreen');
 function reflect(){full.setAttribute('aria-pressed',document.fullscreenElement===$('display')?'true':'false')}

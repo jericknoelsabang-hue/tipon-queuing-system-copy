@@ -128,30 +128,14 @@ async function staff(){
   const [list,onsite]=await Promise.all([api('list'),api('onsiteLink')]);
   root.innerHTML='<section><div class="actions"><button type="button" data-refresh>Refresh</button><a href="'+esc(onsite)+'">Office check-in link for onsite QR</a></div><div class="scroll"><table><thead><tr><th>Date</th><th>Queue</th><th>Name</th><th>Transaction</th><th>Action</th><th>Uploaded files</th></tr></thead><tbody>'+list.map(row=>'<tr><td>'+esc(row.date?new Date(row.date).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'}):'')+'</td><td>'+esc(row.number||'—')+'<br><small>'+esc(row.stage==='Arrived'?'Arrived at office':row.stage)+(row.appointment?'<br>'+esc(row.appointment.replace('T',' ')+' PHT'):'')+'</small></td><td>'+esc(row.name)+'</td><td>'+transaction(row.transaction)+'</td><td><div class="actions"><button type="button" data-complete="'+esc(row.id)+'" '+(row.stage==='Review'?'':'disabled')+'>Complete</button><button type="button" data-view="'+esc(row.id)+'">View Details</button></div></td><td><div class="actions">'+row.files.map(file=>'<button type="button" data-file="'+esc(file.id)+'" data-case="'+esc(row.id)+'">'+esc(file.name)+'</button>').join('')+'</div></td></tr>').join('')+(list.length?'':'<tr><td colspan="6">No online applications yet.</td></tr>')+'</tbody></table></div></section>';
 }
-async function conversation(recruiter){
-  const state=await api(recruiter?'readStaff':'read');
-  const controls=recruiter?'<button type="button" data-back>Back to Online Queue</button>':
-    '<p>Save <a href="'+esc(state.url+'?online=applicant&case='+token)+'">your private application link</a> to check your application status.</p>';
-  let process='';
-  if(!recruiter && state.stage==='Ready to book')process=form('book',field('appointment','Choose your arrival date and time (PHT) *','datetime-local','required'),'Get Queue');
-  if(!recruiter && state.stage==='Review')process=form('upload',docs,'Upload additional documents');
-  if(!recruiter && state.stage==='Booked')process+=arrivalControls(state.appointment);
-  if(!recruiter && state.stage==='Arrived')process+='<p role="status"><strong>Checked in at the office.</strong> Your queue number has been added to the Online Queue. Please wait for the recruiter to call you.</p>';
-  const profile=recruiter?'<details><summary>Applicant information</summary><dl>'+Object.entries(state.answers||{}).map(([label,value])=>'<dt><b>'+esc(label)+'</b></dt><dd>'+esc(Array.isArray(value)?value.join(', '):value)+'</dd>').join('')+'</dl></details>':'';
-  const notices=Array.isArray(state.messages)?state.messages:[];
-  const chatBlock=!recruiter?'<section class="chat-card"><div class="chat-heading"><h3>Conversation</h3><button class="secondary" type="button" data-refresh-chat>Refresh messages</button></div><div class="chat-thread" aria-live="polite">'+(notices.length?notices.map(message=>{const applicant=message.author==='Applicant';return '<div class="chat-bubble '+(applicant?'applicant':'recruiter')+'"><div class="chat-meta"><span>'+esc(applicant?'You':'Recruiter')+'</span><time>'+esc(message.at)+'</time></div><p>'+esc(message.text)+'</p></div>'}).join(''):'<p>No messages yet. You can message your recruiter here.</p>')+'</div><form class="chat-compose" data-action="sendApplicantMessage"><label for="applicantMessage">Your message<textarea id="applicantMessage" name="message" maxlength="2000" required placeholder="Write a message to your recruiter…"></textarea></label><button type="submit">Send message</button></form></section>':'';
-  root.innerHTML='<section>'+controls+'<h2>'+esc(state.name)+'</h2><p>'+esc(state.stage)+(state.number?' · <strong>'+esc(state.number)+'</strong>':'')+(state.appointment?' · '+esc(state.appointment.replace('T',' ')+' PHT'):'')+'</p>' +profile+chatBlock+'<p>Uploaded files</p><ul>'+state.files.map(f=>'<li>'+(recruiter?download(f):esc(f.name))+'</li>').join('')+'</ul>'+process+'</section>';
-}
-function arrivalControls(appointment){
-  const date=String(appointment||'').slice(0,10);
-  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(part=>[part.type,part.value]));
-  const today=[parts.year,parts.month,parts.day].join('-');
-  return '<p>When you arrive at the office on your appointment date, confirm your arrival below.</p><form data-action="confirmArrival"><p><button'+(date===today?'':' disabled')+'>Nandito na ako sa office</button></p></form>';
+async function conversation(){
+ const state=await api('read');
+ root.innerHTML='<section style="text-align:center"><h2>Your queue number</h2><strong style="font-size:48px;color:#087da5">'+esc(state.number||'Pending')+'</strong><p>'+(state.stage==='Arrived'?'You have checked in. Please wait for your queue number to be called.':'Screenshot this queue number. When you visit the office, scan the queuing QR code, enter this queue number, and press Done. Your queue will move to Done Pre-check.')+'</p></section>';
 }
 async function render(){
   if(init.view==='staff')return selected?conversation(true):staff();
   if(init.view==='onsite'){
-    root.innerHTML=form('arrive',field('link','Paste your private application link','url','required'),'Confirm onsite arrival');
+    root.innerHTML=form('checkInNumber',field('number','Online queue number','text','required'),'Done');
     return;
   }
   if(token)return conversation(false);
@@ -200,9 +184,8 @@ root.addEventListener('submit',e=>{
       token=requestToken;
       sessionStorage.removeItem('tiponOnlineDraft');
     }else if(action==='upload')await api('upload',{files:await filesToData(data.getAll('docs'))});
-    else if(action==='arrive'){
-      token=new URL(data.get('link')).searchParams.get('case')||'';
-      const result=await api('arrive');root.innerHTML='<section><h2>Checked in</h2><p>Your queue number is <strong>'+esc(result.number)+'</strong>.</p></section>';return;
+    else if(action==='checkInNumber'){
+      const result=await api('checkInNumber',{number:String(data.get('number')||'')});root.innerHTML='<section><h2>Checked in</h2><p>Your queue number is <strong>'+esc(result.number)+'</strong>.</p></section>';return;
     }else await api(action,Object.fromEntries(data));
     await render();
   });

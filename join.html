@@ -110,7 +110,7 @@ body{min-height:100vh}
 @media(max-width:540px){.join-shell{padding-top:23px}#entry.card{border-radius:16px}.join-foot{padding-bottom:24px}}
 
 </style>
-<script defer src="config.js?v=queue-database-20261126"></script><script defer src="join.js?v=14.3"></script>
+<script defer src="config.js?v=queue-database-20261126"></script><script defer src="public-online-bridge.js?v=5"></script><script defer src="join.js?v=online-checkin-20261203"></script>
 </head><body>
 <div class="join-top"></div><header class="join-head"><div class="join-head-inner">
   <div class="join-wordmark"><img class="join-logo" src="assets/tipon-logo-hd.webp" alt="tipón Federation"><span class="join-brand-label">TAWAG<span>.</span></span></div>
@@ -120,6 +120,15 @@ body{min-height:100vh}
     <div class="progress-steps"><span id="step1" class="step on"><i>1</i>Choose service &amp; enter details</span><div class="step-line"></div><span id="step2" class="step"><i>2</i>Get confirmed</span></div>
   </div>
   <div id="message" class="message hide" role="alert"></div>
+  <section id="onlineCheckIn" class="card" style="margin-bottom:20px">
+    <h2 class="section-label">Already applied online?</h2>
+    <p class="helper">Enter the queue number from your screenshot to check in at the office.</p>
+    <form id="onlineCheckInForm">
+      <label class="field" for="onlineQueueNumber">Online queue number<input id="onlineQueueNumber" placeholder="OLNH-000003" autocomplete="off" maxlength="24" required style="width:100%;padding:13px;border:1px solid #cfe1eb;border-radius:10px;text-transform:uppercase"></label>
+      <button id="onlineCheckInDone" type="submit" class="btn primary" style="margin-top:14px">Done</button>
+      <p id="onlineCheckInStatus" role="status" aria-live="polite"></p>
+    </form>
+  </section>
   <div id="entry" class="card">
     <h2 class="section-label">Select your service</h2><p class="helper">Choose Recruitment or Member Concern.</p>
     <div class="service-grid">
