@@ -54,6 +54,20 @@ $('onlineAppliedNo').onclick=()=>{
  clear();choose('recruitment');
  if(!servicesStarted){servicesStarted=true;void loadTransactions();}
 };
+$('backToOnlineChoice').onclick=()=>{
+ $('entry').classList.add('hide');
+ $('progressSteps').classList.add('hide');
+ $('onlineCheckIn').classList.remove('hide');
+ $('onlineChoice').classList.remove('hide');
+ $('onlineCheckInForm').classList.add('hide');
+ const status=$('onlineCheckInStatus');
+ status.textContent='';status.className='message hide';
+ $('onlineQueueNumber').disabled=false;
+ $('onlineCheckInDone').disabled=false;
+ $('onlineCheckInBack').classList.remove('hide');
+ $('onlineCheckInDone').textContent='Done';
+ window.scrollTo({top:0,behavior:'smooth'});
+};
 $('onlineCheckInBack').onclick=()=>{
  $('onlineCheckInForm').classList.add('hide');
  $('onlineChoice').classList.remove('hide');
