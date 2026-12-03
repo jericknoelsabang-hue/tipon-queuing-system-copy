@@ -130,8 +130,19 @@ body{min-height:100vh}
  .online-choice-actions,.online-checkin-actions{gap:10px}
  .online-choice-actions .btn,.online-checkin-actions .btn{min-width:0;flex:1}
 }
+
+/* After a successful office check-in, show only the confirmation and OK control. */
+.checkin-complete{max-width:760px;margin:0 auto;padding:clamp(26px,5vw,42px);text-align:center;background:#fff;border:1px solid #cfe2ed;border-radius:16px;box-shadow:0 16px 42px rgba(14,63,91,.08)}
+.checkin-complete>p:first-child{margin:0 auto 22px;max-width:650px;color:#24556b;font-size:clamp(16px,2.4vw,20px);font-weight:650;line-height:1.65}
+.checkin-complete #onlineCheckInOk{min-width:150px;min-height:48px}
+.checkin-close-fallback{margin:16px auto 0;color:#607b8b;font-size:13px;font-weight:500}
+.checkin-complete-mode{min-height:100vh;display:flex;align-items:center;justify-content:center}
+.checkin-complete-mode .join-top,.checkin-complete-mode .join-head,.checkin-complete-mode .join-foot,.checkin-complete-mode .join-hero,.checkin-complete-mode #message,.checkin-complete-mode #onlineCheckIn,.checkin-complete-mode #entry,.checkin-complete-mode #receipt{display:none!important}
+.checkin-complete-mode .join-shell{width:100%;max-width:820px;margin:0 auto;padding:24px}
+@media(max-width:540px){.checkin-complete-mode .join-shell{padding:16px}.checkin-complete{padding:24px 18px}}
+
 </style>
-<script defer src="config.js?v=queue-database-20261126"></script><script defer src="public-online-bridge.js?v=5"></script><script defer src="join.js?v=online-checkin-20261203-yesno2"></script>
+<script defer src="config.js?v=queue-database-20261126"></script><script defer src="public-online-bridge.js?v=5"></script><script defer src="join.js?v=online-checkin-20261203-confirmation1"></script>
 </head><body>
 <div class="join-top"></div><header class="join-head"><div class="join-head-inner">
   <div class="join-wordmark"><img class="join-logo" src="assets/tipon-logo-hd.webp" alt="tipón Federation"><span class="join-brand-label">TAWAG<span>.</span></span></div>
@@ -162,6 +173,11 @@ body{min-height:100vh}
       </div>
       <p id="onlineCheckInStatus" class="message hide" role="status" aria-live="polite"></p>
     </form>
+  </section>
+  <section id="onlineCheckInComplete" class="checkin-complete hide" role="status" aria-live="polite">
+    <p id="onlineCheckInCompleteText"></p>
+    <button id="onlineCheckInOk" class="btn primary" type="button">OK</button>
+    <p id="onlineCheckInCloseFallback" class="checkin-close-fallback hide">Your check-in is complete. You may close this browser tab.</p>
   </section>
   <div id="entry" class="card hide">
     <div class="service-heading">
