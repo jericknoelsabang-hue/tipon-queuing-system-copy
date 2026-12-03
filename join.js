@@ -91,10 +91,16 @@ $('onlineCheckInForm').onsubmit=async event=>{
   const result=await window.onlineRequest('checkInNumber',{number});
   if(!result||result.ok===false||!result.number)throw Error(result?.error||'The queue number could not be checked in.');
   completed=true;
-  $('onlineQueueNumber').disabled=true;
-  $('onlineCheckInBack').classList.add('hide');
-  status.className='message ok';
-  status.textContent=result.number+' — '+(result.alreadyCheckedIn?'Already checked in. Your queue is in Done Pre-check.':'Check-in complete. Your queue is now in Done Pre-check.')+' Please wait for your number to be called.';
+  $('onlineCheckInCompleteText').textContent=result.number+' — Check-in complete. Your queue is now in Done Pre-check. Please wait for your number to be called.';
+  $('onlineCheckIn').classList.add('hide');
+  $('entry').classList.add('hide');
+  $('receipt').classList.add('hide');
+  $('message').classList.add('hide');
+  $('progressSteps').classList.add('hide');
+  $('onlineCheckInComplete').classList.remove('hide');
+  document.body.classList.add('checkin-complete-mode');
+  document.title='Check-in Complete | tipón TAWAG';
+  $('onlineCheckInOk').focus();
  }catch(error){
   status.className='message';
   status.textContent=error.message||'Check-in failed. Please try again.';
@@ -102,6 +108,17 @@ $('onlineCheckInForm').onsubmit=async event=>{
   button.textContent='Done';
   button.disabled=completed;
  }
+};
+$('onlineCheckInOk').onclick=()=>{
+ const button=$('onlineCheckInOk');
+ button.disabled=true;button.textContent='Closing…';
+ try{window.close()}catch(error){}
+ window.setTimeout(()=>{
+  if(!window.closed){
+   button.disabled=false;button.textContent='OK';
+   $('onlineCheckInCloseFallback').classList.remove('hide');
+  }
+ },350);
 };
 $('chooseRecruitment').onclick=()=>choose('recruitment');
 $('chooseMember').onclick=()=>choose('member');
