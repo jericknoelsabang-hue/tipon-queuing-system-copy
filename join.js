@@ -110,15 +110,21 @@ $('onlineCheckInForm').onsubmit=async event=>{
  }
 };
 $('onlineCheckInOk').onclick=()=>{
+ const currentUrl=window.location.href;
  const button=$('onlineCheckInOk');
  button.disabled=true;button.textContent='Closing…';
  try{window.close()}catch(error){}
  window.setTimeout(()=>{
-  if(!window.closed){
-   button.disabled=false;button.textContent='OK';
-   $('onlineCheckInCloseFallback').classList.remove('hide');
+  if(window.closed)return;
+  if(window.history.length>1){
+   try{window.history.back()}catch(error){window.location.replace('about:blank')}
+   window.setTimeout(()=>{
+    if(!window.closed&&window.location.href===currentUrl)window.location.replace('about:blank');
+   },500);
+  }else{
+   window.location.replace('about:blank');
   }
- },350);
+ },300);
 };
 $('chooseRecruitment').onclick=()=>choose('recruitment');
 $('chooseMember').onclick=()=>choose('member');
