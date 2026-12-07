@@ -808,7 +808,7 @@ function tiponStatus(message,error=false){const el=$('tiponFormStatus');if(!el)r
 function arrangeTiponFields(host) {
  const byTitle=new Map(Array.from(host.querySelectorAll('[data-tipon-title]'),el=>[el.dataset.tiponTitle,el]));
  const parts=['House No. / Street / Subdivision','Barangay','Municipality / City','Province'];
- const groups=[['Last Name','First Name','Middle Name','Suffix'],['Date of Birth','Place of Birth (City/Province)','Nationality'],['Gender','Civil Status','Religion'],['Blood Type','Height (cm)','Weight (kg)'],...['Present','Permanent'].flatMap(prefix=>(prefix==='Present'?[[parts[0],parts[3]],[parts[2],parts[1]]]:[parts.slice(0,2),parts.slice(2)]).map(pair=>pair.map(x=>prefix+' '+x))),['Mobile Number','Email / Gmail Address'],['SSS No.','PhilHealth No.'],['Pag-IBIG No.','TIN'],
+ const groups=[['Applicant Type','Client / Assignment Area'],['Position','Employment Status','Satellite Office'],['Application Date','Date Started'],['Last Name','First Name','Middle Name','Suffix'],['Date of Birth','Place of Birth (City/Province)','Nationality'],['Gender','Civil Status','Religion'],['Blood Type','Height (cm)','Weight (kg)'],...['Present','Permanent'].flatMap(prefix=>(prefix==='Present'?[[parts[0],parts[3]],[parts[2],parts[1]]]:[parts.slice(0,2),parts.slice(2)]).map(pair=>pair.map(x=>prefix+' '+x))),['Mobile Number','Email / Gmail Address'],['SSS No.','PhilHealth No.'],['Pag-IBIG No.','TIN'],
   ["Father's Name\n(Last Name, First Name Middle Name)","Father's Mobile Number/ Email","Father's Address"],
   ["Mother's Maiden Name\n(Last Name, First Name Middle Name)","Mother's  Mobile Number/ Email","Mother's Address"],
   ["Spouse's Name\n(Last Name, First Name Middle Name)","Spouse's  Mobile Number/ Email","Spouse's Address"],
@@ -972,7 +972,7 @@ function tiponLocations(path){
 function tiponRenderFields(fields,answers){
  const host=$('tiponFormFields');if(!host)return;
  host.innerHTML=(fields||[]).map(field=>{
-  if(!field.id)return '<div class="tipon-section">'+esc(field.title)+'</div>';
+  if(!field.id)return '<div class="tipon-section">'+esc(/^Recruiter Information/i.test(field.title)?'APPLICATION AND ASSIGNMENT CONTROL':field.title)+'</div>';
   const value=answers?.[field.title],required=field.required?' required':'',star=field.required?' <span class="required-star">*</span>':'';
   let control='';
   if(field.type==='LIST'||field.type==='MULTIPLE_CHOICE'){
@@ -989,7 +989,7 @@ function tiponRenderFields(fields,answers){
  for(const node of Array.from(host.children)){
   if(node.classList.contains('tipon-section')){
    card=null;
-   if(!/^[A-G]\.|^Recruiter Information/i.test(node.textContent.trim()))continue;
+   if(!/^[A-G]\.|^APPLICATION AND ASSIGNMENT CONTROL/i.test(node.textContent.trim()))continue;
    card=document.createElement('fieldset');
    card.className='tipon-section-card';
    const legend=document.createElement('legend');legend.textContent=node.textContent;
