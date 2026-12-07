@@ -193,7 +193,7 @@ function tv(){
     windowSignature=signature;
     $('wins').innerHTML=indexes.map(i=>{const t=win(i);
       return '<div class="window '+(t?'window-serving':'window-empty')+'"><span class="window-label">WINDOW '+i+'</span>'+
-       (t?'<div class="queue-no">'+esc(t.queueNo)+'</div><strong>'+esc(t.name)+'</strong><small>'+esc(t.transactionName)+'</small>':
+       (t?'<div class="queue-no" style="--queue-font:'+Math.min(22,140/Math.max(1,String(t.queueNo).length))+'cqw">'+esc(t.queueNo)+'</div><strong>'+esc(t.name)+'</strong><small>'+esc(t.transactionName)+'</small>':
        '<div class="queue-no idle">—</div><small>READY FOR NEXT</small>')+'</div>'
     }).join('');
   }
@@ -989,7 +989,7 @@ function tiponRenderFields(fields,answers){
  for(const node of Array.from(host.children)){
   if(node.classList.contains('tipon-section')){
    card=null;
-   if(!/^[A-G]\./i.test(node.textContent.trim()))continue;
+   if(!/^[A-G]\.|^Recruiter Information/i.test(node.textContent.trim()))continue;
    card=document.createElement('fieldset');
    card.className='tipon-section-card';
    const legend=document.createElement('legend');legend.textContent=node.textContent;

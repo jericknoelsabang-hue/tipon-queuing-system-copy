@@ -1482,7 +1482,7 @@ header.site-header::before{
   overflow-wrap:normal;
   word-break:normal;
   text-overflow:clip;
-  font-size:clamp(32px,22cqw,58px)!important;
+  font-size:min(var(--queue-font,22cqw),58px)!important;
   line-height:1.08;
   letter-spacing:-.065em;
   font-variant-numeric:tabular-nums;

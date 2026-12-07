@@ -17,7 +17,7 @@ test('window labels stay at the top while queue details are vertically centered 
 });
 
 test('queue number stays on one line, scales with card width and is vertically centered',()=>{
-  assert.match(polish,/#display:fullscreen \.now \.window \.queue-no\{[\s\S]*?margin-top:auto!important;[\s\S]*?white-space:nowrap;[\s\S]*?font-size:clamp\(32px,22cqw,58px\)!important;/);
+  assert.match(polish,/#display:fullscreen \.now \.window \.queue-no\{[\s\S]*?margin-top:auto!important;[\s\S]*?white-space:nowrap;[\s\S]*?font-size:min\(var\(--queue-font,22cqw\),58px\)!important;/);
   assert.match(polish,/#display:fullscreen \.now \.window strong\{[\s\S]*?display:flex;[\s\S]*?justify-content:center;/);
   assert.match(polish,/#display:fullscreen \.now \.window small\{[\s\S]*?margin-bottom:auto!important;/);
 });

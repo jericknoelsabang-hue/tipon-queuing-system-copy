@@ -146,11 +146,28 @@ function onlineTiponProfile_(ticket,apps,answersSheet) {
   return {profile,recordIndex:-1,recordRow:0,record:null};
 }
 
+// Staff-only fields: never added to the public applicant schema.
+function onlineTiponFields_() {
+  const recruiter=[
+    ['Applicant Type','LIST',false,['New Hire','Rehire','Transfer']],
+    ['Client / Assignment Area','TEXT',false,[]],
+    ['Position','TEXT',true,[]],
+    ['Employment Status','TEXT',false,[]],
+    ['Application Date','DATE',false,[]],
+    ['Satellite Office','TEXT',true,[]],
+    ['Date Started','DATE',false,[]]
+  ].map((item,index)=>({id:'recruiter_'+index,title:item[0],type:item[1],required:item[2],choices:item[3],other:false}));
+  const titles=new Set(recruiter.map(field=>field.title));
+  return [{type:'SECTION_HEADER',title:'Recruiter Information — To be filled out by recruiter'},...recruiter,
+    ...onlineFields_().filter(field=>!titles.has(field.title))];
+}
+
 function onlineGetTiponForm_(d,apps,answersSheet) {
   onlineStaff_();
   const ticket=onlineActiveTiponTicket_(d);
   const stored=onlineTiponProfile_(ticket,apps,answersSheet),profile=stored.profile;
-  const fields=onlineFields_();
+  const fields=onlineTiponFields_();
+  if(!profile['Applicant Type'])profile['Applicant Type']={NH:'New Hire',RH:'Rehire',TR:'Transfer'}[ticket.transaction]||'';
   return {id:ticket.id,window:ticket.window,transaction:ticket.transaction,queueNo:ticket.queueNo,
     name:String(ticket.row[6]||''),purpose:String(ticket.row[7]||''),answers:profile,fields,
     recordExists:stored.recordIndex>=0};
@@ -207,7 +224,7 @@ function onlineUpsertTiponAnswers_(sheet,ticket,profile,name,stage) {
 
 function onlineSaveTiponForm_(props,d,apps,answersSheet) {
   onlineStaff_();
-  const ticket=onlineActiveTiponTicket_(d),fields=onlineFields_().filter(field=>field.id);
+  const ticket=onlineActiveTiponTicket_(d),fields=onlineTiponFields_().filter(field=>field.id);
   if(!d.answers||typeof d.answers!=='object'||Array.isArray(d.answers))throw Error('Complete the Tipon Form fields.');
   const stored=onlineTiponProfile_(ticket,apps,answersSheet),profile=stored.profile;
   for(const field of fields){
