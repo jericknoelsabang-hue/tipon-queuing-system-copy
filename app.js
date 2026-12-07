@@ -972,7 +972,7 @@ function tiponLocations(path){
 function tiponRenderFields(fields,answers){
  const host=$('tiponFormFields');if(!host)return;
  host.innerHTML=(fields||[]).map(field=>{
-  if(!field.id)return '<div class="tipon-section">'+esc(/^Recruiter Information/i.test(field.title)?'APPLICATION AND ASSIGNMENT CONTROL':field.title)+'</div>';
+  if(!field.id)return '<div class="tipon-section">'+esc(/^Recruiter Information/i.test(field.title)?'Application and Assignment Control':field.title)+'</div>';
   const value=answers?.[field.title],required=field.required?' required':'',star=field.required?' <span class="required-star">*</span>':'';
   let control='';
   if(field.type==='LIST'||field.type==='MULTIPLE_CHOICE'){
@@ -989,7 +989,7 @@ function tiponRenderFields(fields,answers){
  for(const node of Array.from(host.children)){
   if(node.classList.contains('tipon-section')){
    card=null;
-   if(!/^[A-G]\.|^APPLICATION AND ASSIGNMENT CONTROL/i.test(node.textContent.trim()))continue;
+   if(!/^[A-G]\.|^Application and Assignment Control/i.test(node.textContent.trim()))continue;
    card=document.createElement('fieldset');
    card.className='tipon-section-card';
    const legend=document.createElement('legend');legend.textContent=node.textContent;
