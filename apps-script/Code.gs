@@ -261,6 +261,7 @@ function validateWindowAssignment_(ss,assignment){
   if(assignment==='ALL')return 'ALL';
   const codes=windowAssignmentCodes_(assignment);
   if(!codes.length)throw Error('Choose at least one assigned transaction.');
+  if(codes.length>1&&isPrecheckingAssignment_(ss,codes))throw Error('Assign Pre-check separately.');
   if(codes.some(code=>!findTx_(ss,code)))throw Error('Invalid or inactive transaction assignment.');
   return codes.length===1?codes[0]:codes;
 }
@@ -332,14 +333,14 @@ function call_(p){
       const r=values[x],transaction=code_(r[4],6),prechecked=String(r[16]||'').toUpperCase()==='YES';
       if(dayCell_(r[1])!==today||String(r[8])!=='WAITING')continue;
       if(prechecking){
-        if(!['MC','NH','RH','TR'].includes(transaction)||prechecked)continue;
+        if(!transaction||prechecked)continue;
       }else{
         if(!assignmentAllows_(assignment,transaction))continue;
         if(hasPrechecking&&!prechecked)continue;
       }
       i=x;break;
     }
-    if(i<0)throw Error(prechecking?'No unchecked New Hire, Rehire, Transfer, or Member Concern queue is waiting.':'No matching applicant or member is waiting.');
+    if(i<0)throw Error(prechecking?'No tickets are awaiting Pre-check.':'No matching ticket has finished Pre-check.');
     const r=values[i],actualRow=selection.startRow+i,now=new Date(),recruiter=txt_(settingValue_(ss,'WINDOW_RECRUITER_'+win),80);
     q.getRange(actualRow,9,1,2).setValues([['SERVING',win]]);
     if(prechecking)q.getRange(actualRow,11).setValue(now);
@@ -379,7 +380,6 @@ function call_(p){
     const row=q.getRange(queueRow,1,1,QH.length).getValues()[0],transaction=code_(row[4],6);
     if(String(row[8])!=='SERVING'||Number(row[9])!==win)throw Error('The Pre Checking ticket changed. Refresh and try again.');
     if(String(row[16]||'').toUpperCase()==='YES')throw Error('This ticket has already passed Pre Checking.');
-    if(!['MC','NH','RH','TR'].includes(transaction))throw Error('Only New Hire, Rehire, Transfer, or Member Concern tickets can be marked done.');
     const available=Array.from({length:windowCount_()},(_,i)=>i+1).some(target=>{
       if(target===win||isPrecheckingWindow_(ss,target))return false;
       const targetData=w.getRange(target+1,1,1,WH.length).getValues()[0];
@@ -420,7 +420,6 @@ function call_(p){
       return{ok:true,alreadyCompleted:true,window:win,ticket:ticket_(row)};
     }
     if(String(row[8])!=='SERVING'||Number(row[9])!==win)throw Error('The Pre Checking ticket changed. Refresh and try again.');
-    if(!['MC','NH','RH','TR'].includes(transaction))throw Error('Only New Hire, Rehire, Transfer, or Member Concern tickets can be completed from Pre Checking.');
     const completedAt=new Date(),preCheckCalledAt=row[10]||sourceData[7]||completedAt,
       precheckedBy=txt_(row[17]||settingValue_(ss,'WINDOW_RECRUITER_'+win),80);
     q.getRange(queueRow,9).setValue('COMPLETED');
@@ -478,7 +477,6 @@ function call_(p){
       source=int_(p.window,1,count),target=int_(p.targetWindow,1,count),code=code_(p.transaction,6);
     if(source===target)throw Error('Choose another service window.');
     if(!isPrecheckingWindow_(ss,source))throw Error('Only a Pre Checking window can transfer a ticket.');
-    if(!['MC','NH','RH','TR'].includes(code))throw Error('Choose Member Concern, New Hire, Rehire, or Transfer.');
     const tx=findTx_(ss,code);if(!tx)throw Error('The selected transaction is not active.');
     if(isPrecheckingWindow_(ss,target))throw Error('Choose a destination service window, not another Pre Checking window.');
     if(!assignmentAllows_(windowTx_(ss,target),code))throw Error('The destination window is not assigned to '+tx.name+'.');
@@ -492,7 +490,6 @@ function call_(p){
     const row=q.getRange(queueRow,1,1,QH.length).getValues()[0];
     if(String(row[8])!=='SERVING'||Number(row[9])!==source)throw Error('The Pre Checking ticket changed. Refresh and try again.');
     const queueTransaction=code_(row[4],6);
-    if(!['MC','NH','RH','TR'].includes(queueTransaction))throw Error('Only New Hire, Rehire, Transfer, or Member Concern tickets can leave Pre Checking.');
     if(code!==queueTransaction)throw Error('The destination window must match the transaction for this queue number.');
     const now=new Date(),recruiter=txt_(settingValue_(ss,'WINDOW_RECRUITER_'+target),80),precheckedBy=txt_(row[17]||settingValue_(ss,'WINDOW_RECRUITER_'+source),80);
     q.getRange(queueRow,9,1,2).setValues([['SERVING',target]]);

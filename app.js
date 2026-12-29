@@ -14,7 +14,7 @@ $('officeLabel').textContent=office.name+' · '+office.coop+' · '+office.platfo
 $('adminBack').hidden=!office.admin;
 if(!office.admin){
  const style=document.createElement('style')
- style.textContent='#addWin,[data-edit-win],[data-delete-win],#staffListHeader p,#adminBack{display:none!important}'
+ style.textContent='#staff [data-delete-win].btn,#adminBack{display:none!important}'
  document.head.appendChild(style)
 }
 $('exitOffice').onclick=async()=>{
@@ -98,11 +98,11 @@ function isPrecheckingWindow(i){
  return list!=='ALL'&&list.some(isPrecheckingCode);
 }
 function transferDestinations(source,ticket){
- const allowed=['MC','NH','RH','TR'],original=String(ticket?.transaction||'').toUpperCase(),targets=[];
+ const original=String(ticket?.transaction||'').toUpperCase(),targets=[];
  for(let i=1;i<=Number(S.windowCount||0);i++){
   if(i===source||isPrecheckingWindow(i))continue;
   const assigned=assignmentList(S.assignments?.[String(i)]||'ALL');
-  const matches=allowed.includes(original)&&(assigned==='ALL'||assigned.includes(original));
+  const matches=Boolean(original)&&(assigned==='ALL'||assigned.includes(original));
   const transaction=matches?(S.transactions||[]).find(tx=>tx.code===original)||null:null;
   targets.push({window:i,transaction,available:!win(i),matches});
  }
@@ -343,7 +343,7 @@ function staff(){
     const canDeleteWindow=i=>!Object.entries(windows).some(([number,ticket])=>Boolean(ticket)&&Number(number)>=i);
     const rows=Array.from({length:n},(_,idx)=>{
       const i=idx+1,t=windows[String(i)]||null,assigned=assignmentLabel(S.assignments?.[String(i)]||'ALL'),recruiter=recruiters[String(i)]||'—',canDelete=canDeleteWindow(i);
-      return '<tr><td><b>Window '+i+'</b></td><td>'+esc(assigned)+'</td><td>'+esc(recruiter)+'</td><td>'+(t?'Serving '+esc(t.queueNo):'Available')+'</td><td class="actions-cell staff-window-actions">'+
+      return '<tr class="'+(isPrecheckingWindow(i)?'precheck-row':'')+'"><td><b>Window '+i+'</b></td><td>'+esc(assigned)+'</td><td>'+esc(recruiter)+'</td><td><span class="window-state '+(t?'busy':'')+'">'+(t?'Serving '+esc(t.queueNo):'Available')+'</span></td><td class="actions-cell staff-window-actions">'+
         '<button class="btn sm primary" data-open-window="'+i+'" type="button">Open</button>'+
         '<button class="btn sm" data-edit-win="'+i+'" type="button"'+(!COMPATIBLE.has(S.version)?' disabled':'')+'>Edit</button>'+
         '<button class="btn sm danger" data-delete-win="'+i+'" type="button"'+(!COMPATIBLE.has(S.version)||!canDelete||n<=1?' disabled':'')+' title="'+(!canDelete?'Complete this or later active windows first':'Delete window immediately')+'">Delete</button></td></tr>';
@@ -364,7 +364,7 @@ function staff(){
   const i=activeStaffWindow,t=win(i),selected=S.assignments?.[String(i)]||'ALL',
     txName=assignmentLabel(selected),recruiter=S.recruiters?.[String(i)]||'Unassigned',prechecking=isPrecheckingWindow(i),hasPrechecking=Object.keys(S.assignments||{}).some(window=>isPrecheckingWindow(Number(window)));
   const canCallNext=prechecking
-    ? (S.waiting||[]).some(ticket=>['MC','NH','RH','TR'].includes(String(ticket.transaction||'').toUpperCase()))
+    ? (S.waiting||[]).length>0
     : hasPrechecking
       ? (S.precheckDone||[]).some(ticket=>assignmentIncludes(selected,ticket.transaction))
       : false;
@@ -580,7 +580,7 @@ function toggleWindowAssignment(code){
   if(code==='ALL')editWindowTxs=editWindowTxs.includes('ALL')?[]:['ALL'];
   else{
     const selected=editWindowTxs.includes(code);
-    editWindowTxs=editWindowTxs.filter(x=>x!=='ALL');
+    editWindowTxs=editWindowTxs.filter(x=>x!=='ALL'&&isPrecheckingCode(x)===isPrecheckingCode(code));
     editWindowTxs=selected?editWindowTxs.filter(x=>x!==code):[...editWindowTxs,code];
   }
   updateWindowAssignmentDropdown();
@@ -1318,7 +1318,7 @@ $('saveWindow').onclick=async()=>{
       S.recruiters={...(S.recruiters||{}),[String(i)]:recruiter};
       staffSignature='';render();
     });
-    if(result){$('windowEditor').classList.add('hide');$('editWindowTxMenu').classList.add('hide');$('editWindowTxToggle').setAttribute('aria-expanded','false');editWindow=0;if(page==='staff')staffMessage('Window '+i+' saved to MySQL.','ok');else status('Window '+i+' saved to MySQL.','ok')}
+    if(result){$('windowEditor').classList.add('hide');$('editWindowTxMenu').classList.add('hide');$('editWindowTxToggle').setAttribute('aria-expanded','false');editWindow=0;if(page==='staff')staffMessage('Window '+i+' saved.','ok');else status('Window '+i+' saved.','ok')}
   }finally{save.disabled=false;save.textContent='Save Changes'}
 };
 $('cancelTx').onclick=()=>{$('txEditor').classList.add('hide');editTxCode=''};
@@ -1332,7 +1332,7 @@ $('saveTx').onclick=async()=>{
       S.transactions=(S.transactions||[]).map(x=>x.code===code?{...x,name}:x);
       staffSignature='';render();
     });
-    if(result){$('txEditor').classList.add('hide');editTxCode='';status('Transaction '+code+' saved to MySQL.','ok')}
+    if(result){$('txEditor').classList.add('hide');editTxCode='';status('Transaction '+code+' saved.','ok')}
   }finally{btn.disabled=false}
 };
 for(const key of ['wait','precheckDone','completed'])for(const side of ['Prev','Next']){

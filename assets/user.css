@@ -26,3 +26,13 @@ body{background:#f3f7fb;font-family:Inter,"Segoe UI",system-ui,sans-serif}
 #queueOnlineCard .split{gap:12px;flex-wrap:wrap}
 @media(max-width:1080px){.site-header .head{grid-template-columns:1fr auto;gap:10px}.officeIdentity{grid-column:1/-1;grid-row:2;max-width:100%;border-top:1px solid #edf2f8;padding-top:10px}.officeIdentity span{display:none}.head .clock{grid-column:2;grid-row:1}}
 @media(max-width:720px){.shell .nav-main{display:flex;flex-wrap:wrap;margin:12px auto 18px;gap:4px}.shell .nav-main button{padding:10px 11px;font-size:13px;flex:1 0 auto}.site-header .head{padding:13px}.site-header .head .brand img{max-width:92px}.site-header .clock strong{font-size:17px}.site-header .clock span{font-size:9px}.head .brand-name{font-size:18px}.head .brand-tagline{display:none}.shell .metric{padding:13px}.shell .metric strong{font-size:26px}}
+
+#staffWins .precheck-row td{background:#edf8ff;color:#075581;font-weight:700}
+#staffWins .precheck-row td:first-child{box-shadow:inset 4px 0 #0882bc}
+#staffWins .window-state{display:inline-flex;align-items:center;gap:7px;border-radius:24px;background:#e6f7f1;color:#10674e;padding:6px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+#staffWins .window-state.busy{background:#fff2d9;color:#884609}
+.window-state:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+#staffWins [data-edit-win]{color:#095884;background:#eff6fc;border:1px solid #c9e0f1}
+#staffWins [data-edit-win]:hover{background:#dceefb}
+#staffListHeader .buttons{flex-shrink:0}
+@media(max-width:760px){#staffListHeader{flex-direction:column;align-items:stretch;gap:12px}#staffListHeader .buttons{justify-content:space-between}}

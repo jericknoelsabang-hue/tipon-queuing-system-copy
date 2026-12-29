@@ -11,7 +11,34 @@ if(data.day!==day_()){
  data.WINDOWS=data.WINDOWS.map((r,i)=>i?[i]:WH)
 }
 function out_(cb,o){return o}
-doGet({parameter:params})`)
+const book=ss_()
+if(!hasPrecheckingWindow_(book)){
+ let pc=data.TRANSACTION_TYPES.slice(1).find(t=>t[0]==='PC'||/pre[- ]*checking/i.test(t[1]))
+ if(!pc){pc=['PC','Pre-Checking',true,data.TRANSACTION_TYPES.length];data.TRANSACTION_TYPES.push(pc)}
+ pc[2]=true
+ const n=windowCount_()+1
+ if(n<=CFG.maxWindows){
+  data.WINDOWS.push([n])
+  saveSetting_(book,'WINDOW_TX_'+n,pc[0])
+ }
+}
+// Legacy online arrivals were marked checked without visiting a window.
+for(const row of data.QUEUE.slice(1)){
+ if(row[8]==='WAITING'&&row[17]==='Online QR check-in'&&!row[10])row[11]=row[16]=row[17]=''
+}
+function dispatch(){
+ const editing=['saveWindow','setWindowTx','deleteWindow','deleteTx','editTx'].includes(params.action)
+ if(!editing)return doGet({parameter:params})
+ const n=Number(params.window)
+ if(['saveWindow','setWindowTx'].includes(params.action)&&data.WINDOWS[n]?.[1]&&
+   assignmentStorage_(requestedWindowAssignment_(params))!==assignmentStorage_(windowTx_(book,n)))
+  return {ok:false,error:'Finish the current ticket before changing this assignment.'}
+ const required=hasPrecheckingWindow_(book)
+ const reply=doGet({parameter:params})
+ if(reply.ok&&required&&!hasPrecheckingWindow_(book))return {ok:false,error:'Keep at least one dedicated Pre-check window.'}
+ return reply
+}
+dispatch()`)
 function table(rows){
  const getRange=(r,c,h=1,w=1)=>{
   function getValues(){return Array.from({length:h},(_,i)=>Array.from({length:w},(_,j)=>rows[r+i-1]?.[c+j-1]??''))}

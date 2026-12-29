@@ -148,6 +148,7 @@ app.post('/manage',async(req,res)=>{
 const limit=rateLimit({windowMs:60000,limit:300})
 app.post('/api',limit,express.json({limit:'15mb'}),async(req,res)=>{
  const p=Object.fromEntries(Object.entries(req.body).filter(([,v])=>typeof v!=='object').map(([k,v])=>[k,String(v??'')]))
+ if(Array.isArray(req.body.transactions))p.transactions=JSON.stringify(req.body.transactions)
  check(p.action&&!p.bridge&&!p.online)
  const read=['state','health','publicConfig','onlineList','onlineRead','getDocuments','download','getTiponForm','tiponFormStatus'].includes(p.action)
  const result=await transaction(!read,async(db,conn)=>{
@@ -157,7 +158,7 @@ app.post('/api',limit,express.json({limit:'15mb'}),async(req,res)=>{
   check(office,publicCall?'Scan your office QR code.':'Please sign in again.',publicCall?400:401)
   if(!publicCall){
    check(office.id===p.office,'Office changed. Sign in again.',401)
-   if(!who.admin)check(['getDocuments','download','uploadDocuments','getTiponForm','tiponFormStatus','saveTiponForm','health','state','stopVoice','onlineList','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide','setQueueGuide','announcementChunk','setAnnouncement','addTx','editTx','deleteTx','restoreTx'].includes(p.action),'Admin access required.',403)
+   if(!who.admin)check(['addWindow','saveWindow','getDocuments','download','uploadDocuments','getTiponForm','tiponFormStatus','saveTiponForm','health','state','stopVoice','onlineList','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide','setQueueGuide','announcementChunk','setAnnouncement','addTx','editTx','deleteTx','restoreTx'].includes(p.action),'Admin access required.',403)
    if(p.batch)p.batch=office.id+'_'+p.batch
   }
   const data=db.queues[office.id]
@@ -195,7 +196,7 @@ app.post('/api',limit,express.json({limit:'15mb'}),async(req,res)=>{
    const tx=run(data,{action:'publicConfig'}).transactions.find(t=>t.code===item.transaction)
    check(tx,'Transaction unavailable. Please ask reception.')
    const now=new Date()
-   data.QUEUE.push([item.id,data.day,now,item.number,item.transaction,tx.name,item.name,item.position,'WAITING','','',now,'','','','','YES','Online QR check-in','',''])
+   data.QUEUE.push([item.id,data.day,now,item.number,item.transaction,tx.name,item.name,item.position,'WAITING',...Array(11).fill('')])
    data.QUEUE_HISTORY.push([uuid(),item.id,now,data.day,item.number,item.name,item.transaction,tx.name,item.position,'ONLINE QR CHECK-IN','','','',''])
    item.stage='Arrived';item.onsiteDone=true
    answer={ok:true,number:item.number}

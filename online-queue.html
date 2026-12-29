@@ -274,7 +274,7 @@ async function conversation(){
 function queueConfirmation(ticket){
   root.innerHTML='<section class="queue-confirmation" aria-labelledby="queue-ready-heading">'+
     '<h2 id="queue-ready-heading" tabindex="-1">Your queue number</h2><strong class="queue-code">'+esc(ticket.number)+'</strong>'+
-    '<p class="queue-guidance">'+(ticket.stage==='Arrived'?'You have checked in at the office. Please wait for your queue number to be called.':'Screenshot this queue number. When you visit the office, scan the queuing QR code, enter this queue number, and press Done. Your queue will move to Done Pre-check.')+'</p></section>';
+    '<p class="queue-guidance">'+(ticket.stage==='Arrived'?'You have checked in at the office. Please wait for your queue number to be called.':'Screenshot this queue number. When you visit the office, scan the queuing QR code, enter this queue number, and press Done. Your queue will move to Awaiting Pre-check.')+'</p></section>';
   root.querySelector('#queue-ready-heading').focus();
 }
 async function render(){

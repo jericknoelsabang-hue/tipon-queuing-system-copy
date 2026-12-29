@@ -83,7 +83,7 @@ $('onlineCheckInForm').onsubmit=async event=>{
   const result=await jp('checkInNumber',{number});
   if(!result||result.ok===false||!result.number)throw Error(result?.error||'The queue number could not be checked in.');
   completed=true;
-  $('onlineCheckInCompleteText').textContent=result.number+' — Check-in complete. Your queue is now in Done Pre-check. Please wait for your number to be called.';
+  $('onlineCheckInCompleteText').textContent=result.number+' — Check-in complete. Your queue is now in Awaiting Pre-check. Please wait for your number to be called.';
   $('onlineCheckIn').classList.add('hide');
   $('entry').classList.add('hide');
   $('receipt').classList.add('hide');
