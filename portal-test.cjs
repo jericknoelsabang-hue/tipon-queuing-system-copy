@@ -18,7 +18,8 @@ const server=app.listen(0,'127.0.0.1',async()=>{
   return data.startsWith('{')||data.startsWith('[')?JSON.parse(data):data
  }
  const admin=await send('/login',{username:'Tipon@dmin2026',password:pw})
- for(const platform of ['North','South'])await send('/manage',{action:'office',name:'Office',coop:'Test',platform},admin)
+ for(const platform of ['IMG','ATS'])await send('/manage',{action:'office',name:'Office',coop:'Asiapro',platform},admin)
+ await send('/manage',{action:'office',name:'Invalid',coop:'Worklife',platform:'IMG'},admin,400)
  const [a,b]=await send('/directory')
  const user={name:'Example',position:'Recruiter',username:'tester',email:'example@example.org',password:pw,coop:a.coop,platform:a.platform,office:a.id}
  await send('/signup',{...user,office:b.id},'',400)
@@ -45,6 +46,12 @@ const server=app.listen(0,'127.0.0.1',async()=>{
  await send('/api',{action:'complete',office:a.id,window:'4'},staff)
  const [one,two]=await daily()
  assert.deepEqual([one.members,one.applicants,one.membersDone,one.applicantsDone,two.members,two.applicants],[1,1,1,1,0,0])
+ assert.deepEqual(one.transactions.map(t=>t.processed),[1,0,0,1])
+ await send('/api',{action:'addTx',office:a.id,code:'QA',name:'Special service'},admin)
+ const [withCustom,other]=await daily()
+ assert.equal(withCustom.transactions.at(-1).name,'Special service')
+ assert.equal(other.transactions.length,4)
+ console.log('Office transaction breakdown and platform validation passed')
  root.portal.queues[a.id].QUEUE[1][1]='2020-01-01'
  assert.equal((await daily())[0].applicantsDone,0)
  console.log('Office counts, duplicate handling and day filtering passed')

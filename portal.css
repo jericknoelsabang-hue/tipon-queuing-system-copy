@@ -54,12 +54,22 @@ article,.hero,dialog{background:white;border:1px solid var(--line);border-radius
 .segments{display:flex;gap:2px;background:#00244b63;padding:4px;border-radius:10px}
 .segments button{background:transparent;color:#dbecff;border:0;padding:8px 13px;font-size:13px;border-radius:7px}
 .segments button[aria-pressed=true]{background:white;color:var(--navy)}
-#logos{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin:24px 0}
+#logos{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin:24px 0 0}
 .coop{display:grid;justify-items:center;align-items:center;align-content:end;min-width:0;text-align:center;overflow-wrap:anywhere}
-.coop span{width:min(100%,134px);aspect-ratio:128/134;background:url(/assets/coop-logos.svg) no-repeat;background-size:800% auto;filter:drop-shadow(1px 0 white) drop-shadow(-1px 0 white) drop-shadow(0 1px white) drop-shadow(0 -1px white)}
+.coop span{display:grid;place-items:center;width:min(100%,128px);aspect-ratio:1;background:white;border-radius:15%;padding:8%;box-shadow:0 5px 15px #08274722}
+.coop img{width:100%;height:100%;min-height:0;min-width:0;object-fit:contain}
+.heroTitle img{border-radius:21%}
+#daily th,#daily td{min-width:78px;padding:14px 10px;white-space:normal}
+#daily :is(th,td):nth-child(n+4){text-align:center;font-variant-numeric:tabular-nums}
+#daily :is(th,td):last-child:not(.empty){background:#e9f4ff;color:#074e88}
+#daily .empty{text-align:center;padding:33px 12px}
+#daily th:first-child,#daily td:first-child{padding-left:16px}
+#daily table{min-width:766px}
+#daily th{line-height:1.35}
+select:disabled{background:#f3f6fa;color:#718299}
 .coop strong{font-size:clamp(22px,2vw,32px);line-height:1.2;margin-top:8px;font-variant-numeric:tabular-nums}
-#summary{border-top:1px solid #ffffff36;padding-top:17px;display:flex;gap:clamp(16px,3vw,52px);color:#d4eaff}
-#summary b{font-size:18px;color:white;margin-right:5px}
+
+
 .finder{position:relative;min-width:0;width:min(285px,100%)}
 .finder input{margin:0;padding:10px 10px 10px 39px;font-size:13px}
 .finder svg,.inset svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#788ea5}
@@ -80,28 +90,6 @@ dialog::backdrop{background:#08244280;backdrop-filter:blur(3px)}
 dialog form{margin-top:21px}
 #closeAdd{border:0;padding:0 8px;font-size:24px}
 .tools{justify-content:flex-end;gap:9px}
-.login{display:grid;grid-template-columns:48% 52%;min-height:100svh;background:white}
-.story{display:flex;flex-direction:column;justify-content:space-between;padding:clamp(36px,5vw,96px);gap:50px;position:relative;overflow:hidden;background:radial-gradient(circle at 115% 72%,#1687c6aa,transparent 55%),linear-gradient(140deg,#06274d,#0a477d)}
-.story:after{content:"";position:absolute;width:37vw;height:37vw;right:-25vw;top:-13vw;border:1px solid #ffffff1f;border-radius:50%;box-shadow:0 0 0 55px #ffffff06,0 0 0 120px #ffffff04;pointer-events:none}
-.identity{font-size:21px;font-weight:750}
-.identity img{width:55px}
-.identity small{color:#b9dbfa;font-size:10px;font-weight:700;letter-spacing:2px}
-.story h2{font-size:clamp(36px,4.65vw,83px);line-height:1.06;letter-spacing:-.05em;color:white;margin:22px 0}
-.story em{color:#ffbb48;font-style:normal}
-.stripe{width:94px;height:5px;border-radius:10px;background:linear-gradient(90deg,#33afed 33%,#ee4358 33% 66%,#ffb436 66%)}
-.story p{color:#e1effa;margin-top:18px;font-size:18px}
-.features{display:grid;grid-template-columns:1fr 1fr;gap:24px 14px;font-weight:650}
-.features svg:not([width]){background:#ffffff1a;padding:10px;width:40px;height:40px;border-radius:11px}
-.features small{color:#c5def4}
-.formarea{display:grid;place-items:center;padding:36px clamp(24px,5vw,90px);min-width:0}
-.panel{width:min(100%,410px);min-width:0}
-.register{width:min(100%,600px)}
-.login .brand{font-size:32px;letter-spacing:-1px;gap:8px}
-.login .brand img{width:116px}
-.brand i{color:#c91b36}
-.product{color:#557394;margin:0 0 40px}
-.register .product{margin-bottom:20px}
-.login form{margin-top:25px}
 .inset{position:relative}
 .inset input{padding-left:43px;height:50px}
 .inset input[name=password]{padding-right:66px}
@@ -111,4 +99,27 @@ dialog form{margin-top:21px}
 .switch{display:flex;margin:16px auto 0;border:none;color:#096bb2}
 @media(max-width:1150px){.admin{grid-template-columns:205px minmax(0,1fr)}.sidebar{padding:22px 10px}.sidebar button{gap:8px;padding:12px 9px}.features{grid-template-columns:1fr}.story{padding:36px}.formarea{padding:30px}.heroTitle img{width:48px}#logos{gap:5px}}
 @media(max-width:920px){.admin{display:block}.sidebar{border:0;border-bottom:1px solid var(--line);height:auto;position:static;display:grid;grid-template-columns:1fr auto;padding:15px 20px}.sidebar>.eyebrow,.sidefoot .row{display:none}.sidefoot{border:0;margin:0;padding:0;grid-row:1;grid-column:2}nav{display:flex;grid-column:1/-1}.sidebar nav button{width:auto}.login{display:block}.story{display:none}.formarea{min-height:100svh}.top{margin-bottom:16px}}
-@media(max-width:760px){#logos{grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 8px}.coop span{max-width:103px}.segments button{font-size:12px;padding:8px 10px}#summary{font-size:12px}#summary b{display:block}main{padding:21px 14px}article{padding:17px}.pair{grid-template-columns:1fr}.finder{width:100%}.sidebar{padding:12px}.sidebar nav button{padding:10px 7px;font-size:12px}.sidebar nav svg{display:none}nav{gap:3px;justify-content:space-between}.heroTitle{gap:11px}.hero .eyebrow{font-size:9px}.hero h2{font-size:21px}.login .brand{font-size:27px}.login .brand img{width:100px}.product{letter-spacing:1px;font-size:10px}.formarea{padding:25px}.tools button{font-size:13px;padding:9px 12px}}
+@media(max-width:760px){#logos{grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 8px}.coop span{max-width:103px}.segments button{font-size:12px;padding:8px 10px}main{padding:21px 14px}article{padding:17px}.pair{grid-template-columns:1fr}.finder{width:100%}.sidebar{padding:12px}.sidebar nav button{padding:10px 7px;font-size:12px}.sidebar nav svg{display:none}nav{gap:3px;justify-content:space-between}.heroTitle{gap:11px}.hero .eyebrow{font-size:9px}.hero h2{font-size:21px}.login .brand{font-size:27px}.login .brand img{width:100px}.product{letter-spacing:1px;font-size:10px}.formarea{padding:25px}.tools button{font-size:13px;padding:9px 12px}}
+.login{min-height:100svh;background:radial-gradient(ellipse 62% 62% at 100% 0%,#cce8fa,transparent),radial-gradient(ellipse 60% 65% at 0 98%,#cfe5f6,transparent),#eef5fb}
+.formarea{display:grid;place-items:center;min-height:100svh;padding:32px 16px}
+.panel{border-radius:24px;overflow:hidden;width:min(100%,460px);min-width:0;background:white;box-shadow:0 18px 64px #0e38501a,0 3px 10px #09305209;border:1px solid #dfeaf3}
+.register{width:min(100%,690px)}
+.loginhead{text-align:center;padding:34px 18px 27px;position:relative;background:linear-gradient(125deg,#052c54,#0f5788);overflow:hidden}
+.loginhead:before,.loginhead:after{content:"";position:absolute;width:245px;height:245px;border-radius:50%;border:1px solid #ffffff30;box-shadow:0 0 0 25px #ffffff09,0 0 0 54px #ffffff09}
+.loginhead:before{left:-206px;bottom:-102px}
+.loginhead:after{right:-200px;top:-132px}
+.loginhead .brand{display:inline-flex;gap:10px;background:white;padding:8px 18px;border-radius:13px;line-height:1.3;font-size:26px;letter-spacing:-.8px;position:relative;z-index:1}
+.loginhead .brand img{width:97px}
+.brand i{color:#d41f39}
+.loginhead p{margin:12px 0 0;color:white;font-size:15px;font-weight:500}
+.credentials{padding:29px 36px 24px;border-top:4px solid;border-image:linear-gradient(90deg,#118aca 0 33%,#d22441 33% 66%,#ffb32f 66%) 1}
+.credentials h1{font-size:26px;letter-spacing:-.7px}
+.credentials p{font-size:14px}
+.login form{margin-top:22px;gap:18px}
+.login .primary{background:#095e9e;font-size:15px;box-shadow:0 4px 10px #0d629729}
+.login .primary:hover{background:#064a81}
+.login .switch{margin:12px auto 0}
+.login .register .loginhead{padding:19px}
+.register .loginhead p{display:none}
+.login .register form{gap:13px}
+@media(max-width:520px){.credentials{padding:24px 22px 18px}.formarea{padding:18px 13px}.loginhead{padding:23px 12px}.login .brand{font-size:22px}.login .brand img{width:82px}.login input,.login select{font-size:16px}.coop span{border-radius:11px}}

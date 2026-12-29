@@ -1,5 +1,24 @@
 const mysql=require('mysql2/promise'),express=require('express'),{rateLimit}=require('express-rate-limit')
 const run=require('./engine.cjs'),env=process.env
+const platformMap=require('./assets/coop-platform-map.js')
+const defaults=[['NH','New Hire'],['RH','Rehire'],['TR','Transfer'],['MC','Member Concerns']]
+function dailyReport(queue,today){
+ const types=new Map()
+ for(const [code,name,active] of queue?.TRANSACTION_TYPES?.slice(1)||defaults){
+  if(active!==false&&code!=='PC'&&!/pre\s*-?\s*checking/i.test(name))types.set(code,{code,name,processed:0})
+ }
+ const counts={members:0,applicants:0,membersDone:0,applicantsDone:0}
+ for(const row of queue?.QUEUE||[]){
+  if(row[1]!==today)continue
+  const code=row[4], type=code==='MC'?'members':'applicants'
+  counts[type]++
+  if(row[8]!=='COMPLETED')continue
+  counts[type+'Done']++
+  if(!types.has(code))types.set(code,{code,name:row[5],processed:0})
+  types.get(code).processed++
+ }
+ return {...counts,transactions:[...types.values()]}
+}
 function createPortal(pool,env){
 const app=express()
 const crypto=require('node:crypto'), scrypt=require('node:util').promisify(crypto.scrypt)
@@ -92,15 +111,7 @@ app.get('/admin-data',async(req,res)=>res.json(await transaction(false,db=>{
  requireAdmin(db,req)
  return {offices:db.offices.map(o=>{
   const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10)
-  const counts={members:0,applicants:0,membersDone:0,applicantsDone:0}
-  const tickets=db.queues[o.id]?.QUEUE||[]
-  for(const row of tickets){
-   if(row[1]!==today)continue
-   const type=row[4]==='MC'?'members':'applicants'
-   counts[type]++
-   if(row[8]==='COMPLETED')counts[type+'Done']++
-  }
-  return {...o,...counts}
+  return {...o,...dailyReport(db.queues[o.id],today)}
  }),accounts:db.accounts.map(visible),devices:db.devices.filter(x=>x.expires>Date.now()).map(({key,...x})=>({...x,current:key===token(req)}))}
 })))
 app.post('/manage',async(req,res)=>{
@@ -109,6 +120,7 @@ app.post('/manage',async(req,res)=>{
   requireAdmin(db,req)
   if(b.action==='office'){
    const coop=field(b,'coop'),platform=field(b,'platform'),name=field(b,'name')
+   check(Object.hasOwn(platformMap,coop)&&platformMap[coop].includes(platform),'Select a valid business platform for this cooperative.')
    const same=(x,y)=>x.toLowerCase()===y.toLowerCase()
    check(!db.offices.some(o=>same(o.coop,coop)&&same(o.platform,platform)&&same(o.name,name)),'This office already exists.')
    const id=uuid()
@@ -159,11 +171,12 @@ app.post('/api',limit,async(req,res)=>{
 })
 app.get('/join.html',async(req,res,next)=>{
  const office=await transaction(false,db=>db.offices.find(x=>x.id===req.query.office&&x.active))
- if(!office)return res.status(404).send('<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/portal.css"><main><h1>Scan your office QR code</h1><p>Get the current QR code from the TV display or ask your reception staff for assistance.</p></main>')
+ if(!office)return res.status(404).send('<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/portal.css"><link rel="icon" href="/assets/favicon.png"><main><h1>Scan your office QR code</h1><p>Get the current QR code from the TV display or ask your reception staff for assistance.</p></main>')
  const html=require('fs').readFileSync(__dirname+'/join.html','utf8')
  const label=[office.name,office.coop,office.platform].join(' · ').replaceAll('&','&amp;').replaceAll('<','&lt;')
  res.type('html').send(html.replace('Bawat tawag, may malasakit.</div>',()=>label+'</div>'))
 })
+app.get('/favicon.ico',(req,res)=>res.sendFile(__dirname+'/assets/favicon.png'))
 app.get('/healthz',async(req,res)=>res.json({ok:await transaction(false,()=>true)}))
 app.get(['/','/index.html'],async(req,res)=>{
  const who=await transaction(false,db=>identity(db,req))

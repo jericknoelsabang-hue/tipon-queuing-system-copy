@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Admin · TIPON TAWAG</title><link rel="stylesheet" href="/portal.css">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon.png"><link rel="apple-touch-icon" href="/assets/tipon-icon.png"><title>Admin · TIPON TAWAG</title><link rel="stylesheet" href="/portal.css">
 <script src="/assets/coop-platform-map.js"></script>
 <body class="admin"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-plus" viewbox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol><symbol id="i-grid" viewbox="0 0 24 24"><rect height="7" rx="1.5" width="7" x="3" y="3"></rect><rect height="7" rx="1.5" width="7" x="14" y="3"></rect><rect height="7" rx="1.5" width="7" x="3" y="14"></rect><rect height="7" rx="1.5" width="7" x="14" y="14"></rect></symbol><symbol id="i-pin" viewbox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></symbol><symbol id="i-logout" viewbox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9"></path></symbol><symbol id="i-team" viewbox="0 0 24 24"><rect height="16" rx="3" width="18" x="3" y="4"></rect><path d="M7 11h4M7 15h8M15 9h3"></path></symbol><symbol id="i-search" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 5 5"></path></symbol></svg>
-<aside class="sidebar"><div class="brand"><img src="/assets/tipon-mark.svg" alt=""><div>tipón <b>TAWAG</b><small>Queue Management</small></div></div>
+<aside class="sidebar"><div class="brand"><img src="/assets/tipon-icon.png" alt=""><div>tipón <b>TAWAG</b><small>Queue Management</small></div></div>
 <div class="eyebrow">Workspace</div>
 <nav><button data-tab="0"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-grid"/></svg> Dashboard</button><button data-tab="1"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-pin"/></svg> Office</button><button data-tab="2"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-team"/></svg> Accounts &amp; Devices</button></nav>
 <div class="sidefoot"><div class="row"><span class="avatar">A</span><div>Administrator<small id="connection">Connecting…</small></div></div><button id="logout"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-logout"/></svg> Sign out</button></div></aside>
@@ -10,11 +10,11 @@
 <div class="tools"><button id="refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>Refresh</button><button id="openAdd" class="primary" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg> Add office</button></div></div>
 <div id="notice" role="status"></div>
 <section id="dash">
-<div class="hero"><div class="row"><div class="heroTitle"><img src="/assets/tipon-mark.svg" alt=""><div><div class="eyebrow">TIPON COOPERATIVES</div><h2>Bawat isa mahalaga.</h2></div></div>
-<div class="segments" id="segments" aria-label="Ticket category"><button data-mode="all" aria-pressed="true">All tickets</button><button data-mode="members" aria-pressed="false">Members</button><button data-mode="applicants" aria-pressed="false">Applicants</button></div></div>
-<div id="logos"></div><div id="summary"></div></div>
+<div class="hero"><div class="row"><div class="heroTitle"><img src="/assets/tipon-icon.png" alt=""><div><div class="eyebrow">TIPON COOPERATIVES</div><h2>Bawat isa mahalaga.</h2></div></div>
+<div class="segments" id="segments" aria-label="Ticket category"><button data-mode="all" aria-pressed="true">All</button><button data-mode="members" aria-pressed="false">Members</button><button data-mode="applicants" aria-pressed="false">Applicants</button></div></div>
+<div id="logos"></div></div>
 <article><div class="row"><div><div class="eyebrow">Daily activity</div><h2>Processed by office</h2></div><label class="finder"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="findDaily" type="search" placeholder="Search offices" aria-label="Search office activity"></label></div>
-<div id="daily"></div><small class="note">Issued includes all queue numbers. Processed counts completed tickets only.</small></article>
+<div id="daily"></div><small class="note">Completed tickets today · 0 means no completions yet. A dash means the office does not offer that transaction.</small></article>
 </section>
 <section hidden id="offices"><article><div class="row"><h2>Office directory</h2><label class="finder"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-search"/></svg><input id="findOffice" type="search" placeholder="Office, cooperative or platform" aria-label="Search offices"></label></div><div id="branches"></div></article></section>
 <section hidden id="people"><article><div class="row"><h2>Account registrations</h2><span class="pill Pending" id="pending"></span></div><div id="requests"></div></article>
@@ -22,14 +22,14 @@
 <article><div class="row"><h2>Signed-in devices</h2><span class="muted">Philippine time</span></div><div id="devices"></div></article></section></main>
 <dialog id="editor"><div class="row"><h2>Add office</h2><button aria-label="Close" id="closeAdd">×</button></div><p>Users will see this office when their cooperative and business platform match.</p>
 <form id="add"><label>Cooperative<select name="coop" required></select></label>
-<label>Business platform<input name="platform" required maxlength="100" list="platforms" placeholder="Select or enter a platform"></label>
+<label>Business platform<select name="platform" required disabled><option value="">Select business platform</option></select></label>
 <label>Office name<input name="name" required maxlength="100" placeholder="Enter office name"></label>
-<datalist id="platforms"></datalist><div role="alert" id="formError"></div>
+<div role="alert" id="formError"></div>
 <div class="tools"><button id="cancel" type="button">Cancel</button><button class="primary">Add office</button></div></form></dialog>
 <script>
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const tabs=[...document.querySelectorAll('[data-tab]')]
-const mapping=window.TIPONCoopPlatforms,coops=Object.keys(mapping),slots=[0,5,6,3,2,4,1,7]
+const mapping=window.TIPONCoopPlatforms,coops=Object.keys(mapping),logos=['asiapro','gak','ksk','kadayawan','kaamulan','tnalak','victory','worklife']
 let data={offices:[],devices:[],accounts:[]},mode='all'
 function select(i){
  tabs.forEach((b,n)=>{b.classList.toggle('active',n===i);document.querySelectorAll('main section')[n].hidden=n!==i})
@@ -67,12 +67,19 @@ function dashboard(){
  }
  $('logos').innerHTML=groups.map(({name,rows},i)=>{
   const m=sum(rows,'members'),a=sum(rows,'applicants')
-  return '<div class="coop" title="'+esc(name)+' · '+m+' members · '+a+' applicants">'+(i<8?'<span role="img" aria-label="'+esc(name)+'" style="background-position:'+slots[i]*100/7+'% center"></span>':'<b>'+esc(name)+'</b>')+'<strong>'+(mode==='all'?m+a:mode==='members'?m:a)+'</strong></div>'
+  return '<div class="coop" title="'+esc(name)+' · '+m+' members · '+a+' applicants">'+(i<8?'<span><img src="/assets/coops/'+logos[i]+'.webp" alt="'+esc(name)+'"></span>':'<b>'+esc(name)+'</b>')+'<strong>'+(mode==='all'?m+a:mode==='members'?m:a)+'</strong></div>'
  }).join('')
- const m=sum(all,'members'),a=sum(all,'applicants')
- $('summary').innerHTML='<span><b>'+(m+a)+'</b> Tickets issued</span><span><b>'+m+'</b> Members</span><span><b>'+a+'</b> Applicants</span>'
- const rows=all.filter(o=>matches('findDaily',o.name,o.coop,o.platform)).map(o=>[office(o),o.members+o.applicants,o.membersDone,o.applicantsDone,'<b>'+(o.membersDone+o.applicantsDone)+'</b>'])
- $('daily').innerHTML=table(['Office','Issued','Members processed','Applicants processed','Total processed'],rows,all.length?'No matching offices.':'No office activity recorded today.')
+ const defaults=[['NH','New Hire'],['RH','Rehire'],['TR','Transfer'],['MC','Member Concerns']]
+ const types=new Map()
+ const txKey=t=>t.code+'|'+t.name
+ if(!all.length){for(const [code,name] of defaults)types.set(txKey({code,name}),name)}
+ for(const o of all)for(const t of o.transactions)types.set(txKey(t),t.name)
+ const columns=[...types.keys()]
+ const rows=all.filter(o=>matches('findDaily',o.name,o.coop,o.platform)).map(o=>{
+  const counts=new Map(o.transactions.map(t=>[txKey(t),t.processed]))
+  return ['<b>'+esc(o.name)+'</b>',esc(o.coop),esc(o.platform),...columns.map(k=>counts.get(k)??'—'),'<b>'+sum(o.transactions,'processed')+'</b>']
+ })
+ $('daily').innerHTML=table(['Office','Cooperative','Business Platform',...[...types.values()].map(esc),'Total processed'],rows,all.length?'No matching offices.':'No office activity recorded today.')
 }
 $('segments').onclick=e=>{if(!e.target.dataset.mode)return;mode=e.target.dataset.mode;for(const b of $('segments').children)b.setAttribute('aria-pressed',String(b===e.target));dashboard()}
 function directory(){
@@ -100,9 +107,10 @@ const fields=$('add').elements
 fields.coop.add(new Option('Select cooperative',''))
 for(const c of coops)fields.coop.add(new Option(c,c))
 fields.coop.onchange=()=>{
- fields.platform.value=''
- const platforms=new Set([...(mapping[fields.coop.value]||[]),...data.offices.filter(x=>x.coop===fields.coop.value).map(x=>x.platform)])
- $('platforms').replaceChildren(...Array.from(platforms,x=>new Option(x,x)))
+ const codes=mapping[fields.coop.value]||[]
+ fields.platform.replaceChildren(new Option('Select business platform',''),...codes.map(code=>new Option(code,code)))
+ fields.platform.disabled=!codes.length
+
 }
 $('openAdd').onclick=()=>{$('formError').textContent='';$('add').reset();fields.coop.onchange();$('editor').showModal()}
 $('cancel').onclick=$('closeAdd').onclick=()=>$('editor').close()
