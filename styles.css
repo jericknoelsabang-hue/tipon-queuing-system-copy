@@ -1602,3 +1602,12 @@ header.site-header::before{
 @media(max-width:900px){.pdf-template-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.pdf-template-fields{grid-template-columns:1fr}}
 @media(max-width:700px){.completed-toolbar{align-items:stretch}.completed-toolbar .field{min-width:100%}.completed-toolbar>.btn{width:100%}}
+
+
+/* Keep admin window-management controls visible and readable in the service-window table. */
+#staff #staffListHeader .buttons #addWin{display:inline-flex!important;visibility:visible!important}
+#staff .staff-window-actions{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;white-space:nowrap}
+#staff .staff-window-actions .btn{display:inline-flex!important;visibility:visible!important;align-items:center;justify-content:center;min-width:62px}
+#staff .staff-window-actions .btn:disabled{display:inline-flex!important;visibility:visible!important}
+/* Blend the logo's white canvas into the surrounding header so only the mark remains. */
+.brand img,.fullscreen-brand img{mix-blend-mode:multiply}
