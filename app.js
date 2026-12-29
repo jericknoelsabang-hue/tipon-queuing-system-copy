@@ -1221,7 +1221,7 @@ async function saveAnnouncement(value){
     }
     if(!result?.ok)throw Error(result?.error||'Announcement could not be saved.');
     S.announcement=result.announcement;dirty=false;$('announcementInput').value=result.announcement;tv();announceEditor();
-    status('Announcement saved and synchronized with Google Sheets.','ok');
+    status('Announcement saved and synchronized with MySQL.','ok');
     await refresh(true);
   }catch(e){error(e,true)}finally{btn.disabled=false;btn.textContent='Save Announcement'}
 }
@@ -1252,7 +1252,7 @@ $('guideSave').onclick=async()=>{
    S.queueGuide=result.queueGuide;guideDirty=false;
    try{localStorage.removeItem('tqQueueGuideLocalDraft')}catch{}
    $('guideEditor').classList.add('hide');
-   $('guideStatus').textContent='Queue instructions saved to the shared Google Sheet for TV playback.';
+   $('guideStatus').textContent='Queue instructions saved to the shared MySQL database for TV playback.';
    await refresh(true);
  }catch(e){
    $('guideStatus').textContent='Unable to synchronize instructions. '+String(e.message||e);
@@ -1317,7 +1317,7 @@ $('saveWindow').onclick=async()=>{
       S.recruiters={...(S.recruiters||{}),[String(i)]:recruiter};
       staffSignature='';render();
     });
-    if(result){$('windowEditor').classList.add('hide');$('editWindowTxMenu').classList.add('hide');$('editWindowTxToggle').setAttribute('aria-expanded','false');editWindow=0;if(page==='staff')staffMessage('Window '+i+' saved to Google Sheets.','ok');else status('Window '+i+' saved to Google Sheets.','ok')}
+    if(result){$('windowEditor').classList.add('hide');$('editWindowTxMenu').classList.add('hide');$('editWindowTxToggle').setAttribute('aria-expanded','false');editWindow=0;if(page==='staff')staffMessage('Window '+i+' saved to MySQL.','ok');else status('Window '+i+' saved to MySQL.','ok')}
   }finally{save.disabled=false;save.textContent='Save Changes'}
 };
 $('cancelTx').onclick=()=>{$('txEditor').classList.add('hide');editTxCode=''};
@@ -1331,7 +1331,7 @@ $('saveTx').onclick=async()=>{
       S.transactions=(S.transactions||[]).map(x=>x.code===code?{...x,name}:x);
       staffSignature='';render();
     });
-    if(result){$('txEditor').classList.add('hide');editTxCode='';status('Transaction '+code+' saved to Google Sheets.','ok')}
+    if(result){$('txEditor').classList.add('hide');editTxCode='';status('Transaction '+code+' saved to MySQL.','ok')}
   }finally{btn.disabled=false}
 };
 for(const key of ['wait','precheckDone','completed'])for(const side of ['Prev','Next']){

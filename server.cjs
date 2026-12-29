@@ -5,19 +5,15 @@ const options={host:'mysql-3c25906e-tipon-ec74.l.aivencloud.com',port:28688,data
 const pool=mysql.createPool({...options,user:'tawag_runtime',password:env.DB_PASSWORD,connectionLimit:5})
 async function initialize(){
  if(!env.STAFF_PASSWORD||!env.DB_PASSWORD)throw Error('Missing settings')
- try{await pool.query('SELECT id FROM queue_live LIMIT 1')}
- catch(error){
-  if(!env.INIT_PASSWORD)throw error
-  const init=await mysql.createConnection({...options,user:'tawag_bootstrap',password:env.INIT_PASSWORD})
-  try{
-   await init.query('CREATE TABLE IF NOT EXISTS queue_live(id INT PRIMARY KEY, payload JSON NOT NULL) ENGINE=InnoDB')
-   await init.query('CREATE TABLE IF NOT EXISTS queue_events(id CHAR(36) PRIMARY KEY, ticket CHAR(36), event_time DATETIME(3), details JSON NOT NULL, INDEX(ticket)) ENGINE=InnoDB')
-   await init.query("INSERT IGNORE INTO queue_live VALUES(1,JSON_OBJECT())")
-   await init.query("GRANT SELECT, UPDATE ON tipon_tawag.queue_live TO 'tawag_runtime'@'%'")
-   await init.query("GRANT INSERT ON tipon_tawag.queue_events TO 'tawag_runtime'@'%'")
-  }finally{await init.end()}
- }
  await execute({action:'health'})
+ const test=await pool.getConnection()
+ try{
+  await test.beginTransaction()
+  await test.query('UPDATE queue_live SET payload=payload WHERE id=1')
+  await test.query("INSERT INTO queue_events VALUES(UUID(),UUID(),NOW(),JSON_ARRAY('startup test'))")
+  await test.rollback()
+  console.log('Runtime write check passed and rolled back')
+ }finally{test.release()}
 }
 async function execute(params){
  const conn=await pool.getConnection()
@@ -42,9 +38,21 @@ app.use((req,res,next)=>{
  res.set({'Cache-Control':'no-store','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
  next()
 })
+const sessions=new Map()
+app.post('/login',rateLimit({windowMs:60000,limit:10}),express.urlencoded({extended:false,limit:'2kb'}),(req,res)=>{
+ if(req.body.password!==env.STAFF_PASSWORD)return res.status(401).send('Incorrect password. <a href="/">Try again</a>')
+ const id=require('node:crypto').randomUUID()
+ const ttl=12*3600000
+ sessions.set(id,Date.now()+ttl)
+ setTimeout(()=>sessions.delete(id),ttl).unref()
+ res.cookie('__Host-tawag',id,{secure:true,httpOnly:true,sameSite:'strict',maxAge:ttl,path:'/'})
+ res.redirect(303,'/')
+})
 function staff(req,res,next){
- if(req.headers.authorization==='Basic '+Buffer.from('staff:'+env.STAFF_PASSWORD).toString('base64'))return next()
- res.set('WWW-Authenticate','Basic realm="TIPON TAWAG"').sendStatus(401)
+ const id=req.headers.cookie?.match(/(?:^|; *)__Host-tawag=([a-f0-9-]+)/)?.[1]
+ if(sessions.get(id)>Date.now())return next()
+ if(req.method==='GET')return res.sendFile(__dirname+'/login.html')
+ res.sendStatus(401)
 }
 const limit=rateLimit({windowMs:60000,limit:300})
 app.post('/api',express.json({limit:'16kb'}),(req,res,next)=>{
