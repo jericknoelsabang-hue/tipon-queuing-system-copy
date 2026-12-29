@@ -2,11 +2,8 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),C=window.TIPON_CONFIG||{},VERSION='federation-v14',COMPATIBLE=new Set(['federation-v7','federation-v8','federation-v9','federation-v10','federation-v11','federation-v12','federation-v13','federation-v14']);
 let service='recruitment',seq=0,memberAvailable=true,servicesLoaded=false,recruitmentAvailable=false,submitting=false,servicesStarted=false;
-const apiUrl=()=>{
-  const candidates=[new URLSearchParams(location.search).get('api'),localStorage.getItem('tqApi'),C.backendUrl];
-  return candidates.find(value=>value&&value!==C.previousBackendUrl)||'';
-};
-function valid(url){try{const u=new URL(url);return u.origin==='https://script.google.com'&&u.pathname.endsWith('/exec')}catch{return false}}
+function url(){return C.backendUrl}
+function valid(endpoint){return endpoint===C.backendUrl}
 function message(text,ok=false){const e=$('message');e.textContent=String(text);e.className='message'+(ok?' ok':'')}
 function clear(){const e=$('message');e.textContent='';e.classList.add('hide')}
 function updateSubmitAvailability(){
@@ -16,16 +13,11 @@ function updateSubmitAvailability(){
   : memberAvailable&&Boolean($('concern').value.trim()));
  $('submit').disabled=!ready;
 }
-function jp(action,params={}){return new Promise((resolve,reject)=>{
- if(!valid(apiUrl()))return reject(Error('Queuing system connection is not configured. Please ask the reception staff for assistance.'));
- const cb='__tiponJoin'+Date.now()+(++seq),tag=document.createElement('script');let done=false;
- const timer=setTimeout(()=>finish(Error('Connection timed out. Please notify reception staff.')),16000);
- function finish(err,result){if(done)return;done=true;clearTimeout(timer);delete window[cb];tag.remove();err?reject(err):resolve(result)}
- window[cb]=result=>finish(null,result);tag.onerror=()=>finish(Error('Could not connect to the queue server.'));
- const u=new URL(apiUrl());u.searchParams.set('action',action);u.searchParams.set('callback',cb);
- Object.entries(params).forEach(([key,val])=>u.searchParams.set(key,String(val??'')));
- tag.src=u.href;document.head.appendChild(tag);
-})}
+async function jp(action,params={}){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({...params,action}),signal:AbortSignal.timeout(30000)})
+ if(!response.ok)throw Error('Queue service unavailable ('+response.status+'). Please refresh.')
+ return response.json()
+}
 function choose(next){
  if(next==='member'&&!memberAvailable){message('Member Concern is currently unavailable. Please ask reception staff.');return}
  service=next;const recruitment=service==='recruitment';
@@ -174,10 +166,10 @@ $('queueForm').onsubmit=async event=>{
  finally{submitting=false;button.textContent='GET QUEUE NUMBER';updateSubmitAvailability()}
 };
 async function loadTransactions(){
- if(!valid(apiUrl())){servicesLoaded=false;updateSubmitAvailability();message('The queue is not configured. Please notify reception staff.');return}
+ if(!valid(url())){servicesLoaded=false;updateSubmitAvailability();message('The queue is not configured. Please notify reception staff.');return}
  try{
   let res=await jp('publicConfig');
-  // Existing Federation v7 backends can still register while the new Apps Script is being deployed.
+  // Existing Federation v7 backends can still register while the new MySQL service is being deployed.
   if(!res.ok&&/Unknown action/i.test(String(res.error||'')))res=await jp('state');
   if(!res.ok)throw Error(res.error||'Cannot retrieve transaction types.');
   const version=res.version||res.state?.version;
@@ -223,4 +215,5 @@ async function loadTransactions(){
 // Start every new applicant entry without a selected transaction.
 $('transaction').value='';
 choose('recruitment');
+$('onlineAppliedNo').click();
 })();

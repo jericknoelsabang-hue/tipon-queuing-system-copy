@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=18.3">
-<script defer src="config.js?v=queue-database-20261127"></script><script defer src="public-online-bridge.js?v=5" data-mode="staff"></script><script defer src="vendor/qrcodejs/qrcode.min.js"></script><script defer src="queue-display.js?v=1.2"></script><script defer src="app.js?v=online-checkin-20261203"></script>
+<script defer src="config.js?v=queue-database-20261127"></script><script defer src="vendor/qrcodejs/qrcode.min.js"></script><script defer src="queue-display.js?v=1.2"></script><script defer src="app.js?v=online-checkin-20261203"></script>
 
 
 <style>
@@ -52,7 +52,7 @@
 #tiponFormFields .tipon-question{min-width:0;overflow-wrap:anywhere}
 #tiponFormFields .tipon-question :is(input,select,textarea){box-sizing:border-box;max-width:100%;min-width:0}
 </style><link rel="prefetch" href="./postal-directory.json" as="fetch" crossorigin="anonymous"><script defer src="applicant-documents.js?v=20261203"></script>
-</head><body>
+<style>#queueOnlineCard,#pdfTemplateSetup,#generateCompletedPdfs,#onlineGetQueueSetup,#backToOnlineChoice,#onlineCheckIn,#save,#reconnect{display:none!important}</style></head><body>
 <header class="site-header"><div class="head">
   <div class="brand"><img class="tipon-logo" id="brandPhoto" src="assets/tipon-logo-hd.webp" alt="tipón Federation logo">
     <div class="brand-copy tawag-brand"><span class="brand-name">TAWAG<span class="brand-dot">.</span></span><span class="brand-tagline">Bawat tawag, may malasakit.</span></div>
@@ -152,10 +152,9 @@
   <section id="setup" class="hide">
     <div class="page-head"><div><span class="eyebrow">tipón TAWAG · Configuration</span><h1>Setup &amp; Connections</h1><p>Manage transaction types and the backend connection.</p></div></div>
     <div id="setupAlert" class="status" role="alert">Checking backend connection…</div>
-    <div class="card"><h2>Google Apps Script Connection</h2><p>The Apps Script backend supports attendance-independent queuing, member concerns, recruiter assignments, and transaction management.</p>
-      <label class="field" for="api">Apps Script Web App URL (/exec)<input id="api" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec"></label>
+    <div class="card"><h2>Aiven MySQL</h2><p>Walk-in queue and window settings</p>
+      <input id="api" type="hidden">
       <div class="buttons" style="margin-top:13px"><button id="save" class="btn primary" type="button">Save Connection</button><button id="test" class="btn" type="button">Test Connection</button><button id="reconnect" class="btn success" type="button">Reconnect Using Default</button><button id="clear" class="btn ghost" type="button">Clear</button></div>
-      <div class="setup-guide"><b>How to fix “Unknown action”:</b> Open the deployed Apps Script project, replace Code.gs with the <a target="_blank" rel="noopener" href="https://github.com/jericknoelsabang-hue/tipon-queuing-system/blob/main/apps-script/Code.gs">latest GitHub Code.gs</a>, run <code>setupTiponQueueSystem</code>, then choose <b>Deploy → Manage deployments → Edit → New version → Deploy</b>. Keep the same /exec URL.</div>
     </div>
     <div class="card get-queue-setup"><div class="split"><div><h2>Get Queue Page</h2><p>Share this registration page with recruitment applicants and members, or open it to test the QR link.</p></div><div class="buttons"><a id="getQueueSetup" class="btn primary" href="join.html" target="_blank" rel="noopener">Open Get Queue Page</a><button id="onlineGetQueueSetup" class="btn primary" type="button" disabled>Online Get Queue Page</button></div></div></div>
     <div class="card"><div class="split transaction-heading"><div><h2>Transaction Types</h2><p>Manage available transaction types. Deleting removes the type from this list and new registrations, while preserving historical queue records.</p></div><button id="openAddTx" class="btn success" type="button" aria-controls="txAddEditor" aria-expanded="false">Add Transaction Type</button></div>
@@ -192,7 +191,7 @@
       <p id="pdfTemplateSetupStatus" class="small-muted" role="status" aria-live="polite"></p>
       <div class="table-wrap"><table><thead><tr><th>Pre-employment Requirements</th><th>Naming Convention</th><th>Word Template</th><th>Actions</th></tr></thead><tbody id="pdfTemplateRows"><tr><td colspan="4" class="empty">Loading PDF templates…</td></tr></tbody></table></div>
     </div>
-    <div class="card"><h2>TV Announcement</h2><p>Editable message synchronized to the TV display through Google Sheets.</p>
+    <div class="card"><h2>TV Announcement</h2><p>Editable message synchronized to the TV display through MySQL.</p>
       <label class="field" for="announcementInput">Announcement message<textarea id="announcementInput" maxlength="2500" rows="5" placeholder="Type the announcement"></textarea></label>
       <div class="split" style="margin-top:13px"><small id="announcementCount" class="muted">0 / 2,500 characters</small><div class="buttons"><button class="btn ghost" id="announcementReset" type="button">Restore Default</button><button class="btn success" id="announcementSave" type="button">Save Announcement</button></div></div>
     </div>
@@ -214,7 +213,7 @@
       </div>
       <p id="guideStatus" class="small-muted" role="status"></p>
     </div>
-    <div class="card"><h2>Database &amp; Technical Notes</h2><p>Google Sheet: <a href="https://docs.google.com/spreadsheets/d/1WXpjoRxO5AXUtul2n6zUNZyGYW26efTW1wuXO8qgbeY/edit" target="_blank" rel="noopener">TIPON TAWAG Copy · Queue Database</a>. Tabs used by the queuing system: QUEUE, WINDOWS, TRANSACTION_TYPES, and SETTINGS.</p><p><b>Security:</b> Staff actions are currently PIN-free as requested. Access to the public Apps Script deployment is not authenticated. Do not use this configuration for sensitive production operations without server-side staff authorization.</p></div>
+    <div class="card"><h2>Queue database</h2><p>TIPON TAWAG • Aiven MySQL • Walk-in service only</p></div>
   </section>
   <dialog id="tiponFormDialog" class="tipon-dialog" aria-labelledby="tiponFormTitle">
     <form id="tiponRecruitmentForm">

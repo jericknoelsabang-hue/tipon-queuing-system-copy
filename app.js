@@ -46,11 +46,8 @@ try{
  }
 }catch{localTvChannel=null}
 
-function url(){
-  const candidates=[new URLSearchParams(location.search).get('api'),localStorage.getItem('tqApi'),C.backendUrl];
-  return candidates.find(value=>value&&value!==C.previousBackendUrl)||'';
-}
-function valid(u){try{const p=new URL(u);return p.origin==='https://script.google.com'&&p.pathname.endsWith('/exec')}catch{return false}}
+function url(){return C.backendUrl}
+function valid(endpoint){return endpoint===C.backendUrl}
 function normalizeAssignment(value){
  if(value===undefined||value===null||value==='')return 'ALL';
  let entries=value;
@@ -120,21 +117,17 @@ function view(v){
   if(previous!==v&&hasLoaded)void refresh(true);
 }
 function error(e){let t=String(e?.message||e||'Unknown error');
- if(t.includes('Unknown action'))t='Apps Script needs a backend update. Check the Code.gs deployment in Setup.';
+ if(t.includes('Unknown action'))t='MySQL service needs a backend update. Check the Code.gs deployment in Setup.';
  if(t.includes('timed out'))t='The queue server did not confirm in time. Rechecking the latest queue status; do not repeat the action until the result is visible.';
  status(t,'err'); /* Never redirect staff away from the active service window. */
 }
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
-function jp(action,params={},endpoint=url()){return new Promise((resolve,reject)=>{
- if(!valid(endpoint))return reject(Error('Configure a valid Apps Script /exec URL in Setup.'));
- const cb='__tipon'+Date.now()+(++seq),tag=document.createElement('script');let finished=false;
- const tm=setTimeout(()=>finish(Error('Apps Script timed out.')),action==='state'?19000:27000);
- function finish(err,data){if(finished)return;finished=true;clearTimeout(tm);delete window[cb];tag.remove();err?reject(err):resolve(data)}
- window[cb]=data=>finish(null,data);tag.onerror=()=>finish(Error('Cannot connect to Apps Script. Check the /exec deployment access, authorization and URL in Setup.'));
- const q=new URL(endpoint);q.searchParams.set('action',action);q.searchParams.set('callback',cb);
- Object.entries(params).forEach(([k,v])=>q.searchParams.set(k,String(v??'')));tag.src=q.href;document.head.appendChild(tag);
-})}
-function ready(){if(connectionHealthy&&COMPATIBLE.has(S.version))return true;error(Error('Apps Script is disconnected or outdated. Restore connectivity before changing queues.'));return false}
+async function jp(action,params={}){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({...params,action}),signal:AbortSignal.timeout(30000)})
+ if(!response.ok)throw Error('Queue service unavailable ('+response.status+'). Please refresh.')
+ return response.json()
+}
+function ready(){if(connectionHealthy&&COMPATIBLE.has(S.version))return true;error(Error('MySQL service is disconnected or outdated. Restore connectivity before changing queues.'));return false}
 function joinURL(){
  const u=new URL('join.html',C.pagesUrl||location.href);
  // Prefer the short, stable public QR URL. Preserve an explicitly changed
@@ -347,7 +340,7 @@ function staff(){
         '<button class="btn sm danger" data-delete-win="'+i+'" type="button"'+(!COMPATIBLE.has(S.version)||!canDelete||n<=1?' disabled':'')+' title="'+(!canDelete?'Complete this or later active windows first':'Delete window immediately')+'">Delete</button></td></tr>';
     }).join('');
     $('staffWins').innerHTML='<div class="table-wrap"><table><thead><tr><th>Window</th><th>Assigned transaction</th><th>Recruiter</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+(
-      rows||'<tr><td colspan="5" class="empty">'+(connectionHealthy?'No windows available. Add a window in Staff Console.':'Waiting for saved service windows from Apps Script.')+'</td></tr>'
+      rows||'<tr><td colspan="5" class="empty">'+(connectionHealthy?'No windows available. Add a window in Staff Console.':'Waiting for saved service windows from MySQL service.')+'</td></tr>'
     )+'</tbody></table></div>';
     document.querySelectorAll('[data-open-window]').forEach(button=>button.onclick=()=>openStaffWindow(button.dataset.openWindow));
     document.querySelectorAll('[data-edit-win]').forEach(button=>button.onclick=()=>openWindowEditor(Number(button.dataset.editWin)));
@@ -385,19 +378,19 @@ function staff(){
     const title=!t?'Call a queue in Pre Checking first.':!transaction?'This window is not assigned to the transaction for this queue number.':!destination.available?'This window is currently serving a ticket.':'Transfer the checked ticket to this window.';
     return '<button class="btn '+(ready?'success window-available':'primary window-busy')+' precheck-window-button" data-transfer-from="'+i+'" data-transfer-target="'+destination.window+'" data-transfer-code="'+esc(transaction?.code||'')+'" type="button"'+(disabled?' disabled':'')+' title="'+esc(title)+'"><b>Window '+destination.window+'</b></button>';
   }).join('');
-  const transferHint=!t?'Call a queue to enable the destination window buttons.':!PRECHECK_TRANSFER_VERSIONS.has(S.version)?'Deploy Federation v13 Apps Script to enable transfers.':destinations.some(x=>x.available&&x.transaction)?'Choose an idle window button to transfer the checked ticket.':'No available window is assigned to this queue transaction. Use Done Pre-check to wait, or Complete to close this queue.';
+  const transferHint=!t?'Call a queue to enable the destination window buttons.':!PRECHECK_TRANSFER_VERSIONS.has(S.version)?'Deploy Federation v13 MySQL service to enable transfers.':destinations.some(x=>x.available&&x.transaction)?'Choose an idle window button to transfer the checked ticket.':'No available window is assigned to this queue transaction. Use Done Pre-check to wait, or Complete to close this queue.';
   const transferPanel=prechecking?'<div class="precheck-transfer"><b class="transfer-title">Transfer to window</b><div class="precheck-window-buttons">'+(transferButtons||'<small class="transfer-hint">Add a service window to create a destination button.</small>')+'</div><small class="transfer-hint">'+esc(transferHint)+'</small></div>':'';
   const remarksPanel='<label class="field window-remarks" for="windowRemarks"><span class="remarks-head"><b>Remarks</b><small id="remarksStatus">'+esc(remarksStatus)+'</small></span><textarea id="windowRemarks" maxlength="500" rows="3" placeholder="Add remarks for this applicant or member."'+(!t||!connectionHealthy?' disabled':'')+'>'+esc(remarksValue)+'</textarea></label>';
   const hasAvailableDestination=destinations.some(destination=>destination.available&&destination.transaction);
   const donePrecheckDisabled=!t||hasAvailableDestination||!connectionHealthy||!PRECHECK_TRANSFER_VERSIONS.has(S.version)||activeWindowActions.has(String(i));
-  const donePrecheckTitle=!t?'Call a queue in Pre Checking first.':hasAvailableDestination?'A destination window is available. Transfer the ticket directly.':!connectionHealthy?'Connect to Apps Script to update the queue.':!PRECHECK_TRANSFER_VERSIONS.has(S.version)?'Deploy Federation v13 Apps Script.':'Save this checked ticket to Done Pre-check until a matching window becomes available.';
+  const donePrecheckTitle=!t?'Call a queue in Pre Checking first.':hasAvailableDestination?'A destination window is available. Transfer the ticket directly.':!connectionHealthy?'Connect to MySQL service to update the queue.':!PRECHECK_TRANSFER_VERSIONS.has(S.version)?'Deploy Federation v13 MySQL service.':'Save this checked ticket to Done Pre-check until a matching window becomes available.';
   const completePrecheckDisabled=!t||!connectionHealthy||S.version!==REQUIRED||activeWindowActions.has(String(i));
-  const completePrecheckTitle=!t?'Call a queue in Pre Checking first.':!connectionHealthy?'Connect to Apps Script to update the queue.':S.version!==REQUIRED?'Deploy Federation v14 Apps Script to enable direct completion.':'Complete the queue directly from Pre Checking without transferring it to another window.';
+  const completePrecheckTitle=!t?'Call a queue in Pre Checking first.':!connectionHealthy?'Connect to MySQL service to update the queue.':S.version!==REQUIRED?'Deploy Federation v14 MySQL service to enable direct completion.':'Complete the queue directly from Pre Checking without transferring it to another window.';
   ensureTiponFormStatus(i,t);
   const tiponVisible=!prechecking&&tiponAssignedWindow(selected),tiponEnabled=Boolean(t&&tiponEligibleTransaction(t)&&connectionHealthy&&!activeWindowActions.has(String(i)));
   const tiponState=t&&tiponEligibleTransaction(t)?(tiponFormSaved.get(String(t.ticketId))||'checking'):'saved';
   const completeDisabled=!t||!connectionHealthy||activeWindowActions.has(String(i))||(tiponEligibleTransaction(t)&&tiponState!=='saved');
-  const completeTitle=!t?'Call a queue first.':!connectionHealthy?'Connect to Apps Script to update the queue.':tiponEligibleTransaction(t)&&tiponState==='checking'?'Checking whether the Tipon Form has been saved.':tiponEligibleTransaction(t)&&tiponState!=='saved'?'Save the Tipon Form, including the applicant photo and signature, first.':'Complete this transaction.';
+  const completeTitle=!t?'Call a queue first.':!connectionHealthy?'Connect to MySQL service to update the queue.':tiponEligibleTransaction(t)&&tiponState==='checking'?'Checking whether the Tipon Form has been saved.':tiponEligibleTransaction(t)&&tiponState!=='saved'?'Save the Tipon Form, including the applicant photo and signature, first.':'Complete this transaction.';
   const tiponButton=tiponVisible?'<button class="btn ghost" data-action="tiponForm" data-win="'+i+'" type="button"'+(tiponEnabled?'':' disabled')+' title="'+esc(tiponEnabled?'Open the Tipon applicant information form.':!t?'Call a New Hire, Rehire, or Transfer queue first.':'Available for New Hire, Rehire, and Transfer tickets only.')+'">Tipon Form</button>':'';
   $('staffWins').innerHTML='<div class="window-grid"><div class="window-card"><div class="split"><h3>Window '+i+'</h3><span class="pill">'+esc(txName)+'</span></div>'+
     '<div class="current">'+(t?'<b class="current-no">'+esc(t.queueNo)+'</b><strong>'+esc(t.name)+'</strong><small>'+esc(t.transactionName)+'</small>':'<small class="muted">No active applicant or member</small>')+'</div>'+
@@ -506,7 +499,7 @@ function setupTables(){
     return '<tr><td><b>'+esc(x.code)+'</b></td><td>'+esc(x.name)+'</td><td>Active</td><td class="actions-cell">'+
       '<button class="btn sm" type="button" data-edit-tx="'+esc(x.code)+'"'+(!writable?' disabled':'')+'>Edit</button>'+
       '<button class="btn sm danger" type="button" data-delete-tx="'+esc(x.code)+'"'+(!writable?' disabled':'')+'>Delete</button></td></tr>';
-  }).join(''):'<tr><td colspan="4" class="empty">'+(connected?'No active transaction types. Add one above.':'Waiting for saved transaction types from Apps Script.')+'</td></tr>';
+  }).join(''):'<tr><td colspan="4" class="empty">'+(connected?'No active transaction types. Add one above.':'Waiting for saved transaction types from MySQL service.')+'</td></tr>';
   document.querySelectorAll('[data-edit-tx]').forEach(b=>b.onclick=()=>openTxEditor(b.dataset.editTx));
   document.querySelectorAll('[data-delete-tx]').forEach(b=>b.onclick=async()=>{
     if(b.disabled)return;
@@ -602,7 +595,7 @@ function openTxEditor(code){
 function render(){tv();metrics();staff();onlineQueueCard();queueTables();if(page==='setup')setupTables();announceEditor();guideEditor();qr()}
 /* 
  * Near-real-time updates via serialized, adaptive polling.
- * GitHub Pages + Google Apps Script cannot push updates to other devices,
+ * GitHub Pages + Google MySQL service cannot push updates to other devices,
  * so we poll active TV/staff screens frequently without overlapping calls.
  */
 function nextPollDelay(){
@@ -628,7 +621,7 @@ async function refresh(silent=false){
   const serial=writeSerial,requestedView=page;let requestedUrl=url();
   try{
     if(!valid(requestedUrl)){
-      if(!silent)status('No backend configured. Add an Apps Script /exec URL in Setup.','err');
+      if(!silent)status('No backend configured. Add an MySQL service /exec URL in Setup.','err');
       render();
       return;
     }
@@ -656,12 +649,12 @@ async function refresh(silent=false){
        };
     hasLoaded=true;
     render();
-    // A timed-out write can still have completed on Apps Script. Clear its warning
+    // A timed-out write can still have completed on MySQL service. Clear its warning
     // only after a fresh state response has rendered the authoritative queue state.
     const staffAlert=$('staffAlert');
     if(page==='staff'&&staffAlert?.textContent.includes('did not confirm in time'))clearStaffMessage();
     if(!COMPATIBLE.has(S.version))
-      status('Backend version is outdated. Check the Apps Script deployment.','err');
+      status('Backend version is outdated. Check the MySQL service deployment.','err');
     else if(S.version!==REQUIRED)
       status('Connected to '+S.version+'. Deploy Federation v14 Code.gs to enable direct completion from Pre Checking.','err');
     else status('Connected to tipón TAWAG • '+S.version+' • Synced '+new Date().toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'}),'ok');
@@ -1003,7 +996,7 @@ function tiponRenderFields(fields,answers){
 async function openTiponForm(i){
  const ticket=win(i);if(!tiponAssignedWindow(S.assignments?.[String(i)]||'ALL')){staffMessage('Tipon Form is available only for windows assigned to New Hire, Rehire, or Transfer.','err');return}
  if(!ticket||!tiponEligibleTransaction(ticket)){staffMessage('Call a New Hire, Rehire, or Transfer queue first to open the Tipon Form.','err');return}
- if(!connectionHealthy||typeof window.onlineRequest!=='function'){staffMessage('Connect to the Online Queue Apps Script before opening Tipon Form.','err');return}
+ if(!connectionHealthy||typeof window.onlineRequest!=='function'){staffMessage('Connect to the Online Queue MySQL service before opening Tipon Form.','err');return}
  tiponFormWindow=Number(i);tiponFormTicket={...ticket};tiponFormBusy=true;
  const dialog=$('tiponFormDialog');if(!dialog){staffMessage('Tipon Form panel is missing. Refresh the page.','err');tiponFormBusy=false;return}
  tiponBindDialog();
@@ -1012,7 +1005,7 @@ async function openTiponForm(i){
  const canvas=$('tiponSignaturePad');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);$('tiponSignatureSaved').textContent='';
  delete $('tiponRecruitmentForm').dataset.validationAttempted;$('tiponRecruitmentForm').querySelectorAll('.tipon-invalid').forEach(node=>node.classList.remove('tipon-invalid'));if(!dialog.open)dialog.showModal();
  $('tiponRecruitmentForm').scrollTop=0;dialog.scrollTop=0;
- try{const result=await readTiponForm(i,ticket.ticketId);if(!result||!Array.isArray(result.fields))throw Error('Apps Script returned an invalid Tipon Form.');
+ try{const result=await readTiponForm(i,ticket.ticketId);if(!result||!Array.isArray(result.fields))throw Error('MySQL service returned an invalid Tipon Form.');
   tiponRenderFields(result.fields,result.answers||{});$('tiponFormIdentity').textContent=(result.name||ticket.name||'Applicant')+' · '+(result.queueNo||ticket.queueNo||'')+' · '+(result.transaction||ticket.transaction||'');
   tiponFormTicket.photoUrl=result.answers?.['Photo URL']||'';tiponFormTicket.signatureUrl=result.answers?.['Signature URL']||'';
   tiponFormSaved.set(String(ticket.ticketId),tiponFormTicket.photoUrl&&tiponFormTicket.signatureUrl?'saved':'required');
@@ -1165,7 +1158,7 @@ async function queueAction(action,i){
 }
 async function transferTicket(source,target,transaction){
  if(!ready())return;
- if(!PRECHECK_TRANSFER_VERSIONS.has(S.version)){staffMessage('Deploy Federation v13 Apps Script to enable Pre Checking transfers.','err');return}
+ if(!PRECHECK_TRANSFER_VERSIONS.has(S.version)){staffMessage('Deploy Federation v13 MySQL service to enable Pre Checking transfers.','err');return}
  if(!source||!target||source===target)return;
  const keys=[String(source),String(target)];
  if(keys.some(key=>activeWindowActions.has(key)))return;
@@ -1210,7 +1203,7 @@ function announcementParts(value,maxEncoded=1000){
 async function saveAnnouncement(value){
   const message=String(value||'').trim();
   if(!message||message.length>2500){error(Error('Announcement must contain 1–2,500 characters.'),true);return}
-  if(S.version==='federation-v7'&&message.length>280){error(Error('Deploy Federation v8 Apps Script to save announcements longer than 280 characters.'),true);return}
+  if(S.version==='federation-v7'&&message.length>280){error(Error('Deploy Federation v8 MySQL service to save announcements longer than 280 characters.'),true);return}
   if(!ready())return;
   const btn=$('announcementSave');btn.disabled=true;btn.textContent='Saving…';
   try{
@@ -1251,7 +1244,7 @@ $('guideSave').onclick=async()=>{
      catch{throw Error('Browser storage is disabled. The instructions could not be saved locally.')}
      S.queueGuide=value;guideDirty=false;
      $('guideEditor').classList.add('hide');
-     $('guideStatus').textContent='Saved on this device only. To synchronize instructions across TV devices, deploy the updated Apps Script Code.gs.';
+     $('guideStatus').textContent='Saved on this device only. To synchronize instructions across TV devices, deploy the updated MySQL service Code.gs.';
      return;
    }
    const result=await jp('setQueueGuide',{message:value});
@@ -1277,13 +1270,13 @@ $('guidePlay').onclick=async()=>{
  if(!connectionHealthy||S.queueGuideSupported!==true){
    if(localTvChannel&&Date.now()-lastLocalTvSeen<16000){
      localTvChannel.postMessage({type:'play-instructions',text:currentQueueGuide(),sentAt:Date.now()});
-     $('guideStatus').textContent='Sent to an open TV Display tab on this browser. Enable/Test Sound must have been clicked on that TV tab. For a TV on a different device, deploy the updated Apps Script.';
+     $('guideStatus').textContent='Sent to an open TV Display tab on this browser. Enable/Test Sound must have been clicked on that TV tab. For a TV on a different device, deploy the updated MySQL service.';
      return;
    }
    const played=preview(); // Starts inside the click so browser voice is allowed.
    $('guideStatus').textContent=played?
-     'Instructions are playing on THIS device. Playback on a separate TV requires the updated Apps Script deployment and enabled TV sound.':
-     'Cannot play audio on this device. Enable browser speech/audio and deploy the updated Apps Script for remote TV playback.';
+     'Instructions are playing on THIS device. Playback on a separate TV requires the updated MySQL service deployment and enabled TV sound.':
+     'Cannot play audio on this device. Enable browser speech/audio and deploy the updated MySQL service for remote TV playback.';
    return;
  }
  btn.disabled=true;btn.textContent='Sending to TV…';
@@ -1295,8 +1288,8 @@ $('guidePlay').onclick=async()=>{
  }catch(e){
    const played=preview();
    $('guideStatus').textContent=played?
-     'Remote TV playback failed; playing the instructions on THIS device instead. Check the latest Apps Script deployment and the TV audio settings.':
-     'Remote TV playback failed and this browser cannot provide audio. Check the Apps Script deployment.';
+     'Remote TV playback failed; playing the instructions on THIS device instead. Check the latest MySQL service deployment and the TV audio settings.':
+     'Remote TV playback failed and this browser cannot provide audio. Check the MySQL service deployment.';
  }finally{
    btn.disabled=false;btn.textContent='Play Queue Instructions on TV';
  }
@@ -1311,7 +1304,7 @@ $('saveWindow').onclick=async()=>{
   const i=editWindow,selected=editWindowTxs.slice(),recruiter=$('editRecruiter').value.trim();
   if(!i)return;
   if(!selected.length){status('Select at least one assigned transaction.','err');return}
-  if(selected.length>1&&!PRECHECK_TRANSFER_VERSIONS.has(S.version)){status('Deploy Federation v13 Apps Script before saving multiple assigned transactions.','err');return}
+  if(selected.length>1&&!PRECHECK_TRANSFER_VERSIONS.has(S.version)){status('Deploy Federation v13 MySQL service before saving multiple assigned transactions.','err');return}
   const assignment=selected.includes('ALL')?'ALL':selected.length===1?selected[0]:selected;
   const payload={window:i,recruiter};
   if(assignment==='ALL')payload.transaction='ALL';
@@ -1392,7 +1385,7 @@ $('sound').onclick=()=>{
 $('save').onclick=()=>{const v=$('api').value.trim();if(!valid(v)){error(Error('Enter a valid https://script.google.com/.../exec URL.'));return}localStorage.setItem('tqApi',v);qrUrl='';refresh()};
 $('reconnect').onclick=()=>{
   const official=String(C.backendUrl||'');
-  if(!valid(official)){error(Error('Default Apps Script URL is missing. Ask the project owner to restore config.js.'));return}
+  if(!valid(official)){error(Error('Default MySQL service URL is missing. Ask the project owner to restore config.js.'));return}
   localStorage.removeItem('tqApi');
   try{
     const active=new URL(window.location.href);
@@ -1400,7 +1393,7 @@ $('reconnect').onclick=()=>{
     history.replaceState(null,'',active.pathname+active.search+active.hash);
   }catch(e){}
   $('api').value=official;qrUrl='';S.version='';connectionHealthy=false;
-  status('Rechecking the official Apps Script deployment. If the connection still fails, redeploy Code.gs in Google Apps Script.','');
+  status('Rechecking the official MySQL service deployment. If the connection still fails, redeploy Code.gs in Google MySQL service.','');
   void refresh(false);
 };
 $('test').onclick=async()=>{try{const r=await jp('health');if(!r.ok)throw Error(r.error);if(!COMPATIBLE.has(r.version))throw Error('Backend is '+(r.version||'outdated')+'. Deploy the latest Code.gs.');status('Backend verified • '+r.version+' • '+r.windows+' service windows.'+(r.version!==REQUIRED?' Update to v14 for direct Pre Checking completion.':''),'ok');await refresh(true)}catch(e){error(e)}};
