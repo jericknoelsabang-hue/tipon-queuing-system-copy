@@ -323,6 +323,7 @@ function call_(p){
     const ss=ss_(),w=ss.getSheetByName(CFG.windows),win=int_(p.window,1,windowCount_()),windowRow=win+1;
     if(w.getRange(windowRow,2).getValue())throw Error('Complete or transfer the current applicant/member transaction first.');
     const assignment=windowTx_(ss,win),prechecking=isPrecheckingWindow_(ss,win),hasPrechecking=hasPrecheckingWindow_(ss);
+    if(!prechecking&&!hasPrechecking)throw Error('Assign at least one service window to Pre-Checking before calling regular service windows.');
     const q=ss.getSheetByName(CFG.queue),today=day_();
     if(q.getLastRow()<2)throw Error('Queue is empty.');
     const selection=todayQueueRows_(q,today),values=selection.rows;
