@@ -7,7 +7,7 @@ $('officeLabel').textContent=office.name+' · '+office.coop+' · '+office.platfo
 $('adminBack').hidden=!office.admin;
 if(!office.admin){
  const style=document.createElement('style')
- style.textContent='[data-v="setup"],#setup,#addWin,[data-edit-win],[data-delete-win],#staffListHeader p,#adminBack{display:none!important}'
+ style.textContent='#addWin,[data-edit-win],[data-delete-win],#staffListHeader p,#adminBack{display:none!important}'
  document.head.appendChild(style)
 }
 $('exitOffice').onclick=async()=>{
@@ -111,7 +111,6 @@ function staffMessage(t,k='ok'){
 function clearStaffMessage(){const a=$('staffAlert');if(a){a.textContent='';a.className='status staff-alert hide'}}
 
 function view(v){
-  if(!office.admin&&v==='setup')v='display';
   if(!['display','staff','setup'].includes(v))v='display';
   const previous=page;
   page=v;

@@ -154,8 +154,8 @@ app.post('/api',limit,async(req,res)=>{
   check(office,publicCall?'Scan your office QR code.':'Please sign in again.',publicCall?400:401)
   if(!publicCall){
    check(office.id===p.office,'Office changed. Sign in again.',401)
-   if(!who.admin)check(['health','state','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide'].includes(p.action),'Admin access required.',403)
-   if(!who.admin&&p.action==='state')p.view=p.view==='display'?'display':'staff'
+   if(!who.admin)check(['health','state','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide','setQueueGuide','announcementChunk','setAnnouncement','addTx','editTx','deleteTx','restoreTx'].includes(p.action),'Admin access required.',403)
+   if(p.batch)p.batch=office.id+'_'+p.batch
   }
   const data=db.queues[office.id]
   const answer=run(data,p)
