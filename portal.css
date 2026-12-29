@@ -122,4 +122,4 @@ dialog form{margin-top:21px}
 .login .register .loginhead{padding:19px}
 .register .loginhead p{display:none}
 .login .register form{gap:13px}
-@media(max-width:520px){.credentials{padding:24px 22px 18px}.formarea{padding:18px 13px}.loginhead{padding:23px 12px}.login .brand{font-size:22px}.login .brand img{width:82px}.login input,.login select{font-size:16px}.coop span{border-radius:11px}}
+@media(max-width:520px){.credentials{padding:24px 22px 18px}.formarea{padding:18px 13px}.loginhead{padding:23px 12px}.login .brand{font-size:22px}.login .brand img{width:38px}.login input,.login select{font-size:16px}.coop span{border-radius:11px}}

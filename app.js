@@ -346,7 +346,7 @@ function staff(){
       return '<tr class="'+(isPrecheckingWindow(i)?'precheck-row':'')+'"><td><b>Window '+i+'</b></td><td>'+esc(assigned)+'</td><td>'+esc(recruiter)+'</td><td><span class="window-state '+(t?'busy':'')+'">'+(t?'Serving '+esc(t.queueNo):'Available')+'</span></td><td class="actions-cell staff-window-actions">'+
         '<button class="btn sm primary" data-open-window="'+i+'" type="button">Open</button>'+
         '<button class="btn sm" data-edit-win="'+i+'" type="button"'+(!COMPATIBLE.has(S.version)?' disabled':'')+'>Edit</button>'+
-        '<button class="btn sm danger" data-delete-win="'+i+'" type="button"'+(!COMPATIBLE.has(S.version)||!canDelete||n<=1?' disabled':'')+' title="'+(!canDelete?'Complete this or later active windows first':'Delete window immediately')+'">Delete</button></td></tr>';
+        (office.admin?'<button class="btn sm danger" data-delete-win="'+i+'" type="button"'+(!COMPATIBLE.has(S.version)||!canDelete||n<=1?' disabled':'')+' title="'+(!canDelete?'Complete this or later active windows first':'Delete window immediately')+'">Delete</button>':'')+'</td></tr>';
     }).join('');
     $('staffWins').innerHTML='<div class="table-wrap"><table><thead><tr><th>Window</th><th>Assigned transaction</th><th>Recruiter</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+(
       rows||'<tr><td colspan="5" class="empty">'+(connectionHealthy?'No windows available. Add a window in Staff Console.':'Waiting for saved service windows from MySQL service.')+'</td></tr>'
