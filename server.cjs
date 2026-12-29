@@ -255,15 +255,19 @@ const pool=mysql.createPool({...options,user:'tawag_runtime',password:env.DB_PAS
 const app=createPortal(pool,env)
 if(!env.ADMIN_HASH||!env.DB_PASSWORD)throw Error('Missing credentials')
 async function bootstrap(){
- if(env.INIT_PASSWORD){
-  const c=await mysql.createConnection({...options,user:'tawag_docs_setup',password:env.INIT_PASSWORD})
-  try{
-   await c.query('CREATE TABLE IF NOT EXISTS queue_private (office CHAR(36) NOT NULL,ticket CHAR(36) NOT NULL,file_id VARCHAR(40) NOT NULL,filename VARCHAR(160) NOT NULL,mime VARCHAR(60) NOT NULL,body MEDIUMBLOB NOT NULL,PRIMARY KEY(office,ticket,file_id)) ENGINE=InnoDB')
-   await c.query("GRANT SELECT,INSERT,UPDATE ON tipon_tawag.queue_private TO 'tawag_runtime'@'%'")
-  }finally{await c.end()}
- }
- await pool.query('SELECT id FROM queue_live WHERE id=1')
- await pool.query('SELECT file_id FROM queue_private LIMIT 0')
+ const c=await pool.getConnection()
+ try{
+  await c.beginTransaction()
+  const {randomUUID}=require('node:crypto')
+  const office=randomUUID(),id=randomUUID()
+  await documents.saveProfile(c,office,id,{test:true})
+  const file=Buffer.from('%PDF-1.4\n%test\n%%EOF').toString('base64')
+  const [ref]=await documents.upload(c,office,id,[{name:'test.pdf',data:file}])
+  const result=await documents.handle(c,office,{online:[{id}]},{action:'download',id,file:ref.id})
+  if(result.data!==file)throw Error('Document read failed')
+  await c.rollback()
+  console.log('Runtime document write and read passed and rolled back')
+ }catch(e){await c.rollback();throw e}finally{c.release()}
  console.log('Private table ready')
 }
 bootstrap().then(()=>app.listen(env.PORT||3000,()=>console.log('Office portal ready'))).catch(e=>{console.error(e.code);process.exit(1)})
