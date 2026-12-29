@@ -77,10 +77,10 @@ $('onlineCheckInForm').onsubmit=async event=>{
  button.disabled=true;button.textContent='Checking in…';
  status.className='message hide';status.textContent='';
  try{
-  if(typeof window.onlineRequest!=='function')throw Error('Online check-in connection is not ready. Please reload this page.');
+
   const number=$('onlineQueueNumber').value.trim().toUpperCase();
   if(!number)throw Error('Enter your online queue number.');
-  const result=await window.onlineRequest('checkInNumber',{number});
+  const result=await jp('checkInNumber',{number});
   if(!result||result.ok===false||!result.number)throw Error(result?.error||'The queue number could not be checked in.');
   completed=true;
   $('onlineCheckInCompleteText').textContent=result.number+' — Check-in complete. Your queue is now in Done Pre-check. Please wait for your number to be called.';
@@ -215,5 +215,5 @@ async function loadTransactions(){
 // Start every new applicant entry without a selected transaction.
 $('transaction').value='';
 choose('recruitment');
-$('onlineAppliedNo').click();
+
 })();

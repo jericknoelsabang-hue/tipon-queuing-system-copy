@@ -42,6 +42,7 @@ try{
   localTvChannel=new BroadcastChannel('tipon-tawag-queue-voice-'+office.id);
   localTvChannel.onmessage=event=>{
    const msg=event.data||{};
+   if(msg.type==='stop-voice'){stopVoice();return}
    if(msg.type==='tv-present'){lastLocalTvSeen=Date.now();return}
    if(msg.type==='tv-probe'&&page==='display'){
      localTvChannel.postMessage({type:'tv-present'});return;
@@ -101,7 +102,7 @@ function transferDestinations(source,ticket){
  return targets;
 }
 function status(t,k=''){
- const e=$('setupAlert');e.textContent=t;e.className='status '+k;
+ const e=$('setupAlert');e.textContent=t;e.className=t?'status '+k:'status hide';
  if(k==='err'&&page==='staff')staffMessage(t,'err');
 }
 function staffMessage(t,k='ok'){
@@ -215,7 +216,9 @@ function tv(){
     ticker.classList.add('announcement-ticker');
   }
   const cue=String(S.queueGuideCue||'');
+  const stopped=cue.startsWith('stop:')&&cue!==lastGuideCue;
   if(lastGuideCue===null)lastGuideCue=cue;
+  else if(stopped){lastGuideCue=cue;stopVoice()}
   else if(cue&&cue!==lastGuideCue&&page==='display'){
     lastGuideCue=cue;
     const commandTime=Number(cue.split('-')[0]);
@@ -224,7 +227,7 @@ function tv(){
   }
   if(initialized){
     for(const i of indexes){const t=win(i),key=t?t.ticketId+'|'+t.calledAt:'';
-      if(key&&key!==last[i]&&page==='display')announce(t,i);
+      if(!stopped&&key&&key!==last[i]&&page==='display')announce(t,i);
       last[i]=key;
     }
   }else if(COMPATIBLE.has(S.version)){
@@ -273,10 +276,7 @@ function renderOnlineQueueRows(){
   if(!body)return;
   const rows=(Array.isArray(onlineApplications)?onlineApplications:[]).filter(row=>!row.onsiteDone&&!['Deleted','Completed'].includes(row.stage));
   body.innerHTML=rows.length?rows.map(row=>{
-    const files=Array.isArray(row.files)?row.files:[];
-    const rawAppointment=String(row.appointment||'');
-    const appointment=rawAppointment?onlineQueueDate(rawAppointment.length===16?rawAppointment+':00+08:00':rawAppointment,rawAppointment.length>10):'—';
-    return '<tr><td>'+esc(onlineQueueDate(row.date,true))+'</td><td><b>'+esc(row.number||'—')+'</b></td><td><b>'+esc(row.name||'—')+'</b></td><td>'+esc(row.transaction==='NH'?'New Hire':row.transaction==='RH'?'Rehire':row.transaction||'—')+'</td><td>'+esc(onlineQueueStage(row.stage))+'</td><td><div class="online-queue-actions"><button class="btn sm ghost" type="button" data-online-view="'+esc(row.id)+'">View</button><span class="small-muted">'+files.length+' file(s)</span></div></td></tr>';
+    return '<tr><td>'+esc(onlineQueueDate(row.date,true))+'</td><td><b>'+esc(row.number||'—')+'</b></td><td><b>'+esc(row.name||'—')+'</b></td><td>'+esc(row.transaction==='NH'?'New Hire':row.transaction==='RH'?'Rehire':row.transaction||'—')+'</td><td>'+esc(onlineQueueStage(row.stage))+'</td><td>'+esc(row.position||'—')+'</td></tr>';
   }).join(''):'<tr><td colspan="6" class="empty">No online applicants waiting to check in.</td></tr>';
   if(count)count.textContent='Showing '+(rows.length?1:0)+'–'+rows.length+' of '+rows.length;
   if(statusNode){
@@ -288,13 +288,10 @@ function renderOnlineQueueRows(){
 async function refreshOnlineQueue(force=false){
   if(page!=='staff'||onlineQueueLoading)return;
   if(!force&&Date.now()-onlineQueueLastLoaded<4500)return;
-  if(typeof window.onlineRequest!=='function'){
-    onlineQueueError='The GitHub Online Queue bridge has not loaded. Reload this page.';
-    renderOnlineQueueRows();return;
-  }
+  
   onlineQueueLoading=true;onlineQueueError='';renderOnlineQueueRows();
   try{
-    const result=await window.onlineRequest('list',{});
+    const result=await jp('onlineList');
     if(!Array.isArray(result))throw Error('The Online Queue service returned an invalid applicant list.');
     onlineApplications=result;
     onlineQueueLastLoaded=Date.now();
@@ -308,19 +305,10 @@ function onlineQueueCard(){
   const card=$('queueOnlineCard'),link=$('onlineStaffLink');
   if(!card)return;
   card.classList.toggle('hide',page!=='staff');
-  const endpoint=C.onlineBackendUrl;
-  const applicantButton=$('onlineGetQueueSetup');
-  if(applicantButton){
-    applicantButton.disabled=!endpoint;
-    if(endpoint)applicantButton.onclick=()=>{
-      const applicantUrl=new URL('online.html',C.pagesUrl||location.href);
-      window.open(applicantUrl.href,'_blank','noopener');
-    };
-  }
-  if(link){
-    const fullUrl=new URL('online-staff.html',C.pagesUrl||location.href);
-    link.href=fullUrl.href;link.hidden=false;
-  }
+  const onlineUrl=new URL('/online.html',location.origin)
+  onlineUrl.searchParams.set('office',office.id)
+  $('openOnline').href=onlineUrl.href
+  $('onlineGetQueueSetup').onclick=()=>window.open(onlineUrl.href,'_blank','noopener')
   renderOnlineQueueRows();
   if(page==='staff'&&!onlineQueueLoading&&Date.now()-onlineQueueLastLoaded>4500)void refreshOnlineQueue();
 }
@@ -671,7 +659,7 @@ async function refresh(silent=false){
       status('Backend version is outdated. Check the MySQL service deployment.','err');
     else if(S.version!==REQUIRED)
       status('Connected to '+S.version+'. Deploy Federation v14 Code.gs to enable direct completion from Pre Checking.','err');
-    else status('Connected to tipón TAWAG • '+S.version+' • Synced '+new Date().toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'}),'ok');
+    else if($('setupAlert').classList.contains('err'))status('');
   }catch(e){
     connectionHealthy=false;
     refreshFailures=Math.min(refreshFailures+1,4);
@@ -1272,42 +1260,34 @@ $('guideSave').onclick=async()=>{
    $('guideStatus').textContent='Unable to synchronize instructions. '+String(e.message||e);
  }finally{btn.disabled=false}
 };
-$('guidePlay').onclick=async()=>{
- const btn=$('guidePlay');
- if(btn.disabled)return;
- const preview=()=>{
-   if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return false;
-   armed=true;
-   try{localStorage.setItem('tqSound','1')}catch{}
-   return speakQueueInstructions(currentQueueGuide());
- };
- if(!connectionHealthy||S.queueGuideSupported!==true){
-   if(localTvChannel&&Date.now()-lastLocalTvSeen<16000){
-     localTvChannel.postMessage({type:'play-instructions',text:currentQueueGuide(),sentAt:Date.now()});
-     $('guideStatus').textContent='Sent to an open TV Display tab on this browser. Enable/Test Sound must have been clicked on that TV tab. For a TV on a different device, deploy the updated MySQL service.';
-     return;
-   }
-   const played=preview(); // Starts inside the click so browser voice is allowed.
-   $('guideStatus').textContent=played?
-     'Instructions are playing on THIS device. Playback on a separate TV requires the updated MySQL service deployment and enabled TV sound.':
-     'Cannot play audio on this device. Enable browser speech/audio and deploy the updated MySQL service for remote TV playback.';
-   return;
- }
- btn.disabled=true;btn.textContent='Sending to TV…';
+function stopVoice(){
+ try{window.speechSynthesis?.cancel()}catch{}
+}
+$('voiceStop').onclick=async()=>{
+ stopVoice()
+ localTvChannel?.postMessage({type:'stop-voice'})
+ const btn=$('voiceStop')
+ btn.disabled=true
+ $('guideStatus').textContent='Stopping voice playback…'
  try{
-   const result=await jp('playQueueGuide');
-   if(!result.ok)throw Error(result.error||'TV playback could not be requested.');
-   $('guideStatus').textContent='Instruction broadcast sent to the TV. The TV browser must be open with sound enabled for speech to play.';
-   await refresh(true);
- }catch(e){
-   const played=preview();
-   $('guideStatus').textContent=played?
-     'Remote TV playback failed; playing the instructions on THIS device instead. Check the latest MySQL service deployment and the TV audio settings.':
-     'Remote TV playback failed and this browser cannot provide audio. Check the MySQL service deployment.';
- }finally{
-   btn.disabled=false;btn.textContent='Play Queue Instructions on TV';
- }
-};
+  const result=await jp('stopVoice')
+  if(!result.ok)throw Error(result.error)
+  $('guideStatus').textContent='Stop sent to this office’s TV displays. Future queue calls will still play.'
+  await refresh(true)
+ }catch(e){$('guideStatus').textContent='Local playback stopped. TV stop could not be confirmed. '+e.message}
+ finally{btn.disabled=false}
+}
+$('guidePlay').onclick=async()=>{
+ const btn=$('guidePlay')
+ btn.disabled=true
+ try{
+  const result=await jp('playQueueGuide')
+  if(!result.ok)throw Error(result.error)
+  $('guideStatus').textContent='Instructions sent. Keep the TV Display open with sound enabled.'
+  await refresh(true)
+ }catch(e){$('guideStatus').textContent=e.message}
+ finally{btn.disabled=false}
+}
 $('announcementSave').onclick=()=>saveAnnouncement($('announcementInput').value);
 $('announcementReset').onclick=()=>saveAnnouncement(DEFAULT);
 $('addWin').onclick=()=>operate('addWindow');
@@ -1382,7 +1362,7 @@ $('addTx').onclick=async()=>{
     }
   }finally{b.disabled=false;b.textContent='Add Transaction Type'}
 };
-$('api').value=url();
+
 $('refresh').onclick=()=>refresh();
 $('sound').onclick=()=>{
  armed=true;localStorage.setItem('tqSound','1');ding();
@@ -1396,22 +1376,6 @@ $('sound').onclick=()=>{
  }
  status('Sound and voice announcements enabled on this device. Queue calls will be spoken three times.','ok');
 };
-$('save').onclick=()=>{const v=$('api').value.trim();if(!valid(v)){error(Error('Enter a valid https://script.google.com/.../exec URL.'));return}localStorage.setItem('tqApi',v);qrUrl='';refresh()};
-$('reconnect').onclick=()=>{
-  const official=String(C.backendUrl||'');
-  if(!valid(official)){error(Error('Default MySQL service URL is missing. Ask the project owner to restore config.js.'));return}
-  localStorage.removeItem('tqApi');
-  try{
-    const active=new URL(window.location.href);
-    active.searchParams.delete('api');
-    history.replaceState(null,'',active.pathname+active.search+active.hash);
-  }catch(e){}
-  $('api').value=official;qrUrl='';S.version='';connectionHealthy=false;
-  status('Rechecking the official MySQL service deployment. If the connection still fails, redeploy Code.gs in Google MySQL service.','');
-  void refresh(false);
-};
-$('test').onclick=async()=>{try{const r=await jp('health');if(!r.ok)throw Error(r.error);if(!COMPATIBLE.has(r.version))throw Error('Backend is '+(r.version||'outdated')+'. Deploy the latest Code.gs.');status('Backend verified • '+r.version+' • '+r.windows+' service windows.'+(r.version!==REQUIRED?' Update to v14 for direct Pre Checking completion.':''),'ok');await refresh(true)}catch(e){error(e)}};
-$('clear').onclick=()=>{localStorage.removeItem('tqApi');$('api').value='';S.version='';qrUrl='';status('Connection cleared.','err');qr()};
 $('backToWindows').onclick=()=>openStaffWindow(0);
 $('completedDateFilter').addEventListener('change',()=>{completedFilterDate=$('completedDateFilter').value;completedPage=0;pdfStatusRequest='';tableSignature.completed='';queueTables()});
 $('completedTransactionFilter').addEventListener('change',()=>{completedFilterTransaction=$('completedTransactionFilter').value;completedPage=0;pdfStatusRequest='';tableSignature.completed='';queueTables()});

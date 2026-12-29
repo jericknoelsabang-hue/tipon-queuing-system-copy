@@ -11,12 +11,13 @@ function dailyReport(queue,today){
  for(const row of queue?.QUEUE||[]){
   if(row[1]!==today)continue
   const code=row[4], type=code==='MC'?'members':'applicants'
-  counts[type]++
+  if(!String(row[3]).startsWith('OL'))counts[type]++
   if(row[8]!=='COMPLETED')continue
   counts[type+'Done']++
   if(!types.has(code))types.set(code,{code,name:row[5],processed:0})
   types.get(code).processed++
  }
+ counts.applicants+=(queue?.online||[]).filter(x=>x.issued===today).length
  return {...counts,transactions:[...types.values()]}
 }
 function createPortal(pool,env){
@@ -43,6 +44,7 @@ async function transaction(write,fn){
   return result
  }catch(e){await conn.rollback();throw e}finally{conn.release()}
 }
+const digest=value=>crypto.createHash('sha256').update(String(value||'')).digest('hex')
 const token=req=>crypto.createHash('sha256').update(req.headers.cookie?.match(/(?:^|; *)__Host-tawag=([a-f0-9-]+)/)?.[1]||'').digest('hex')
 function identity(db,req){
  const session=db.devices.find(x=>x.key===token(req)&&x.expires>Date.now())
@@ -146,19 +148,60 @@ const limit=rateLimit({windowMs:60000,limit:300})
 app.post('/api',limit,async(req,res)=>{
  const p=Object.fromEntries(Object.entries(req.body).map(([k,v])=>[k,String(v??'')]))
  check(p.action&&!p.bridge&&!p.online)
- const read=['state','health','publicConfig'].includes(p.action)
+ const read=['state','health','publicConfig','onlineList','onlineRead'].includes(p.action)
  const result=await transaction(!read,async(db,conn)=>{
-  const publicCall=['register','publicConfig'].includes(p.action)
+  const publicCall=['register','publicConfig','onlineSubmit','onlineRead','checkInNumber'].includes(p.action)
   const who=identity(db,req)
   const office=publicCall||who?.admin?db.offices.find(o=>o.active&&o.id===p.office):who?.office
   check(office,publicCall?'Scan your office QR code.':'Please sign in again.',publicCall?400:401)
   if(!publicCall){
    check(office.id===p.office,'Office changed. Sign in again.',401)
-   if(!who.admin)check(['health','state','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide','setQueueGuide','announcementChunk','setAnnouncement','addTx','editTx','deleteTx','restoreTx'].includes(p.action),'Admin access required.',403)
+   if(!who.admin)check(['health','state','stopVoice','onlineList','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide','setQueueGuide','announcementChunk','setAnnouncement','addTx','editTx','deleteTx','restoreTx'].includes(p.action),'Admin access required.',403)
    if(p.batch)p.batch=office.id+'_'+p.batch
   }
   const data=db.queues[office.id]
-  const answer=run(data,p)
+  let answer
+  if(p.action==='onlineList'){
+   return (data.online||[]).filter(x=>!x.onsiteDone).map(({id,number,name,transaction,date,position,stage,files})=>({id,number,name,transaction,date,position,stage,files})).reverse()
+  }
+  if(p.action==='onlineRead'){
+   const item=data.online?.find(x=>x.key===digest(p.token))
+   check(item,'Online ticket not found.',404)
+   return {ok:true,number:item.number,stage:item.stage}
+  }
+  if(p.action==='onlineSubmit'){
+   check(/^[0-9a-f]{64}$/.test(p.token||''),'Please refresh the application page.')
+   const key=digest(p.token),existing=data.online?.find(x=>x.key===key)
+   if(existing)return {ok:true,number:existing.number}
+   const tx=p.transaction
+   check(['NH','RH'].includes(tx)&&run(data,{action:'publicConfig'}).transactions.some(t=>t.code===tx),'This transaction is not available at this office.')
+   const name=field(p,'firstName',50)+' '+field(p,'lastName',50)
+   const position=field(p,'position',100)
+   db.onlineSequence=(db.onlineSequence||0)+1
+   const number='OL'+tx+'-'+String(db.onlineSequence).padStart(6,'0')
+   const item={id:uuid(),key,transaction:tx,number,name,position,date:new Date().toISOString(),issued:data.day,stage:'Queued',files:[]}
+   data.online??=[]
+   data.online.push(item)
+   answer={ok:true,number}
+  }else if(p.action==='checkInNumber'){
+   const item=data.online?.find(x=>x.number===String(p.number||'').trim().toUpperCase())
+   check(item,'Queue number not found for this office. Please check the number and office.')
+   if(item.onsiteDone)return {ok:true,number:item.number,alreadyCheckedIn:true}
+   const tx=run(data,{action:'publicConfig'}).transactions.find(t=>t.code===item.transaction)
+   check(tx,'Transaction unavailable. Please ask reception.')
+   const now=new Date()
+   data.QUEUE.push([item.id,data.day,now,item.number,item.transaction,tx.name,item.name,item.position,'WAITING','','',now,'','','','','YES','Online QR check-in','',''])
+   data.QUEUE_HISTORY.push([uuid(),item.id,now,data.day,item.number,item.name,item.transaction,tx.name,item.position,'ONLINE QR CHECK-IN','','','',''])
+   item.stage='Arrived';item.onsiteDone=true
+   answer={ok:true,number:item.number}
+  }else if(p.action==='stopVoice'){
+   run(data,{action:'health'})
+   const cue='stop:'+uuid()
+   data.SETTINGS=data.SETTINGS.filter(row=>row[0]!=='QUEUE_GUIDE_CUE')
+   data.SETTINGS.push(['QUEUE_GUIDE_CUE',cue,new Date()])
+   data.QUEUE_GUIDE_LAST_PLAY=0
+   answer={ok:true,cue}
+  }else answer=run(data,p)
   if(!read){
    check(answer.ok,answer.error||'Queue action failed.')
    for(const event of data.QUEUE_HISTORY.splice(1)){
@@ -169,12 +212,12 @@ app.post('/api',limit,async(req,res)=>{
  })
  res.json(result)
 })
-app.get('/join.html',async(req,res,next)=>{
+app.get(['/join.html','/online.html'],async(req,res,next)=>{
  const office=await transaction(false,db=>db.offices.find(x=>x.id===req.query.office&&x.active))
  if(!office)return res.status(404).send('<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/portal.css"><link rel="icon" href="/assets/favicon.png"><main><h1>Scan your office QR code</h1><p>Get the current QR code from the TV display or ask your reception staff for assistance.</p></main>')
- const html=require('fs').readFileSync(__dirname+'/join.html','utf8')
+ const html=require('fs').readFileSync(__dirname+(req.path==='/online.html'?'/online-queue.html':'/join.html'),'utf8')
  const label=[office.name,office.coop,office.platform].join(' · ').replaceAll('&','&amp;').replaceAll('<','&lt;')
- res.type('html').send(html.replace('Bawat tawag, may malasakit.</div>',()=>label+'</div>'))
+ res.type('html').send(html.replace('<!--office-name-->',()=>label).replace('Bawat tawag, may malasakit.</div>',()=>label+'</div>'))
 })
 app.get('/favicon.ico',(req,res)=>res.sendFile(__dirname+'/assets/favicon.png'))
 app.get('/healthz',async(req,res)=>res.json({ok:await transaction(false,()=>true)}))

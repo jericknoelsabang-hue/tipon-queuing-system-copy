@@ -52,18 +52,18 @@
 #tiponFormFields .tipon-question{min-width:0;overflow-wrap:anywhere}
 #tiponFormFields .tipon-question :is(input,select,textarea){box-sizing:border-box;max-width:100%;min-width:0}
 </style><link rel="prefetch" href="./postal-directory.json" as="fetch" crossorigin="anonymous"><script defer src="applicant-documents.js?v=20261203"></script>
-<style>#queueOnlineCard,#pdfTemplateSetup,#generateCompletedPdfs,#onlineGetQueueSetup,#backToOnlineChoice,#onlineCheckIn,#save,#reconnect{display:none!important}</style></head><body>
+<style>#pdfTemplateSetup,#generateCompletedPdfs,#backToOnlineChoice,#onlineCheckIn,#save,#reconnect{display:none!important}</style><link rel="stylesheet" href="/assets/user.css"></head><body>
 <header class="site-header"><div class="head">
   <div class="brand"><img class="tipon-logo" id="brandPhoto" src="assets/tipon-logo-hd.webp" alt="tipón Federation logo">
     <div class="brand-copy tawag-brand"><span class="brand-name">TAWAG<span class="brand-dot">.</span></span><span class="brand-tagline">Bawat tawag, may malasakit.</span></div>
   </div>
-  <div class="clock"><span id="headerDay">FRIDAY, OCTOBER 30, 2026</span><strong id="clock">--:--:--</strong></div>
+  <div class="officeIdentity"><span>Service office</span><strong id="officeLabel"></strong></div><div class="clock"><span id="headerDay">FRIDAY, OCTOBER 30, 2026</span><strong id="clock">--:--:--</strong></div>
 </div></header>
 <main class="shell">
   <nav class="nav nav-main" aria-label="Application navigation">
     <button data-v="display" class="on" type="button">TV Display</button>
     <button data-v="staff" type="button">Staff Console</button>
-    <button data-v="setup" type="button">Setup</button><strong id="officeLabel"></strong>
+    <button data-v="setup" type="button">Setup</button>
     <button id="fullscreen" class="btn primary" type="button" aria-pressed="false">⛶ Full Screen</button>
   <a id="adminBack" href="/" hidden>Admin</a><button id="exitOffice" type="button">Sign out</button></nav>
   <section id="display">
@@ -132,9 +132,9 @@
       <div class="table-bottom"><span id="waitShowing" class="table-count">Showing 0–0 of 0</span><div class="pager"><button id="waitPrev" class="btn sm ghost" type="button">Previous</button><span id="waitPage">Page 1 of 1</span><button id="waitNext" class="btn sm ghost" type="button">Next</button></div></div>
     </div>
     <div class="card queue-table-card hide" id="queueOnlineCard">
-      <div class="split"><div><h2>Online Queue</h2><p>Online applicants waiting to check in. Scan the office QR and enter the queue number to move to Done Pre-check.</p></div><div class="buttons"><button class="btn ghost" id="onlineQueueRefresh" type="button">Refresh</button></div></div>
-      <p id="onlineStaffStatus" role="status" aria-live="polite">Connecting to the GitHub-hosted Online Queue…</p>
-      <div class="table-wrap"><table><thead><tr><th>Submitted</th><th>Queue Number</th><th>Applicant</th><th>Transaction</th><th>Status</th><th>Requirements</th></tr></thead><tbody id="onlineQueueBody"><tr><td colspan="7" class="empty">Loading Online Queue…</td></tr></tbody></table></div>
+      <div class="split"><div><h2>Online Queue</h2><p>Online applicants waiting to check in. Scan the office QR and enter the queue number to move to Done Pre-check.</p></div><div class="buttons"><a id="openOnline" class="btn primary" target="_blank" rel="noopener">Open Online Queue</a><button class="btn ghost" id="onlineQueueRefresh" type="button">Refresh</button></div></div>
+      <p id="onlineStaffStatus" role="status" aria-live="polite">Loading online applicants…</p>
+      <div class="table-wrap"><table><thead><tr><th>Submitted</th><th>Queue Number</th><th>Applicant</th><th>Transaction</th><th>Status</th><th>Position</th></tr></thead><tbody id="onlineQueueBody"><tr><td colspan="7" class="empty">Loading Online Queue…</td></tr></tbody></table></div>
       <div class="table-bottom"><span id="onlineQueueShowing" class="table-count">Showing 0–0 of 0</span></div>
     </div>
     <div class="card queue-table-card hide" id="queueCompletedCard"><div class="split"><div><h2 id="completedQueueHeading">Completed Queue</h2><p id="completedQueueDescription">Completed transactions across all service windows, newest first.</p></div></div>
@@ -150,13 +150,9 @@
     </div>
   </section>
   <section id="setup" class="hide">
-    <div class="page-head"><div><span class="eyebrow">tipón TAWAG · Configuration</span><h1>Setup &amp; Connections</h1><p>Manage transaction types and the backend connection.</p></div></div>
-    <div id="setupAlert" class="status" role="alert">Checking backend connection…</div>
-    <div class="card"><h2>Aiven MySQL</h2><p>Walk-in queue and window settings</p>
-      <input id="api" type="hidden">
-      <div class="buttons" style="margin-top:13px"><button id="save" class="btn primary" type="button">Save Connection</button><button id="test" class="btn" type="button">Test Connection</button><button id="reconnect" class="btn success" type="button">Reconnect Using Default</button><button id="clear" class="btn ghost" type="button">Clear</button></div>
-    </div>
-    <div class="card get-queue-setup"><div class="split"><div><h2>Get Queue Page</h2><p>Share this registration page with recruitment applicants and members, or open it to test the QR link.</p></div><div class="buttons"><a id="getQueueSetup" class="btn primary" href="join.html" target="_blank" rel="noopener">Open Get Queue Page</a><button id="onlineGetQueueSetup" class="btn primary" type="button" disabled>Online Get Queue Page</button></div></div></div>
+    <div class="page-head"><div><span class="eyebrow">tipón TAWAG · Configuration</span><h1>Setup</h1><p>Manage registration links, transaction types and TV announcements.</p></div></div>
+    <div id="setupAlert" class="status hide" role="alert"></div>
+    <div class="card get-queue-setup"><div class="split"><div><h2>Queue registration</h2><p>Share the online link before a visit. Use the walk-in page for on-site registration and check-in.</p></div><div class="buttons"><a id="getQueueSetup" class="btn primary" href="join.html" target="_blank" rel="noopener">Walk-in Queue</a><button id="onlineGetQueueSetup" class="btn primary" type="button">Online Queue</button></div></div></div>
     <div class="card"><div class="split transaction-heading"><div><h2>Transaction Types</h2><p>Manage available transaction types. Deleting removes the type from this list and new registrations, while preserving historical queue records.</p></div><button id="openAddTx" class="btn success" type="button" aria-controls="txAddEditor" aria-expanded="false">Add Transaction Type</button></div>
       <div class="inline-editor hide" id="txAddEditor"><div class="grid">
         <label class="field" for="newCode">Transaction Code<input id="newCode" maxlength="6" placeholder="e.g. INQ" autocomplete="off"></label>
@@ -202,6 +198,7 @@
           <button id="refresh" class="btn" type="button">Refresh Queue</button>
           <button id="sound" class="btn primary" type="button">Enable / Test Sound</button>
           <button id="guidePlay" class="btn success" type="button">Play Queue Instructions on TV</button>
+          <button id="voiceStop" class="btn stopVoice" type="button">Stop</button>
           <button id="guideEdit" class="btn ghost" type="button">Edit Instructions</button>
         </div>
       </div>
@@ -213,7 +210,6 @@
       </div>
       <p id="guideStatus" class="small-muted" role="status"></p>
     </div>
-    <div class="card"><h2>Queue database</h2><p>TIPON TAWAG • Aiven MySQL • Walk-in service only</p></div>
   </section>
   <dialog id="tiponFormDialog" class="tipon-dialog" aria-labelledby="tiponFormTitle">
     <form id="tiponRecruitmentForm">

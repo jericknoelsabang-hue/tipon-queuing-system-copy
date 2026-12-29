@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><link rel="icon" href="/assets/favicon.png"><title>Online Queue · TIPON TAWAG</title><link rel="stylesheet" href="/portal.css">
+<style>
+body{min-height:100svh;background:linear-gradient(#092f57,#105787) top/100% 245px no-repeat,#f0f6fa}
+main{max-width:700px;padding-top:36px}.identity{justify-content:center;color:white;font-size:21px;font-weight:750;margin-bottom:26px}.identity img{width:48px;border-radius:11px}
+article{padding:clamp(20px,5vw,38px)}#location{font-weight:650;color:#096797;background:#edf6fd;padding:12px 16px;border-radius:9px;margin:14px 0 20px}
+form{margin-top:22px}button.primary{padding:15px}#number{display:block;font-size:clamp(26px,7vw,48px);font-weight:800;color:#094771;padding:22px 0}#receipt{text-align:center;padding:12px 0}
+</style>
+<main><div class="identity"><img src="/assets/tipon-icon.png" alt="">tipón TAWAG</div>
+<article><div class="eyebrow">Recruitment</div><h1>Online Queue</h1><div id="location"><!--office-name--></div>
+<div id="notice" role="alert"></div>
+<form id="booking" class="pair" method="post" hidden>
+<label class="wide">Recruitment transaction<select name="transaction" required><option value="">Select a transaction</option></select></label>
+<label>First name<input name="firstName" maxlength="50" autocomplete="given-name" required></label>
+<label>Last name<input name="lastName" maxlength="50" autocomplete="family-name" required></label>
+<label class="wide">Position<input name="position" required maxlength="100" placeholder="Position applied for"></label>
+<p class="wide">Save your number and scan this office’s QR code when you arrive. You’ll join the service queue after check-in.</p>
+<button class="primary wide">Get queue number</button></form>
+<div id="receipt" role="status" hidden><h2>Your online queue number</h2><output id="number"></output><p id="instructions"></p></div></article></main>
+<script>
+const $=id=>document.getElementById(id),office=new URLSearchParams(location.search).get('office'),form=$('booking')
+const storageKey='tawag-online-'+office
+async function api(action,input={}){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({action,office,...input})})
+ if(response.status===429)throw Error('Please wait a minute before trying again.')
+ const result=await response.json()
+ if(!result.ok)throw Error(result.error||'Could not load the queue.')
+ return result
+}
+function receipt(item){
+ $('notice').textContent='';form.hidden=true;$('receipt').hidden=false
+ $('number').textContent=item.number
+ $('instructions').textContent=item.stage==='Arrived'?'Checked in. Please wait for your number to be called.':'Take a screenshot. At the office, scan the QR code, select Yes, enter this number and press Done.'
+}
+async function init(){
+ const token=location.hash.slice(1)
+ if(token)return receipt(await api('onlineRead',{token}))
+ const options=(await api('publicConfig')).transactions.filter(t=>['NH','RH'].includes(t.code))
+ if(!options.length)throw Error('Online recruitment is unavailable at this office.')
+ options.forEach(t=>form.elements.transaction.add(new Option(t.name,t.code)))
+ form.hidden=false
+}
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const button=form.querySelector('button');button.disabled=true
+ try{
+  const token=sessionStorage.getItem(storageKey)||Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')
+  sessionStorage.setItem(storageKey,token)
+  const item=await api('onlineSubmit',{token,...Object.fromEntries(new FormData(form))})
+  history.replaceState(null,'','#'+token)
+  sessionStorage.removeItem(storageKey);receipt(item)
+ }catch(error){$('notice').textContent=error.message}finally{button.disabled=false}
+}
+init().catch(error=>$('notice').textContent=error.message)
+</script></html>
