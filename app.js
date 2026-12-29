@@ -367,9 +367,9 @@ function staff(){
     ? (S.waiting||[]).some(ticket=>['MC','NH','RH','TR'].includes(String(ticket.transaction||'').toUpperCase()))
     : hasPrechecking
       ? (S.precheckDone||[]).some(ticket=>assignmentIncludes(selected,ticket.transaction))
-      : (S.waiting||[]).some(ticket=>assignmentIncludes(selected,ticket.transaction));
+      : false;
   const callNextDisabled=Boolean(t)||!connectionHealthy||!canCallNext||activeWindowActions.has(String(i));
-  const callNextTitle=!canCallNext?(prechecking?'No unchecked queue is waiting.':hasPrechecking?'No matching Done Pre-check queue is waiting.':'No matching queue is waiting.'):'';
+  const callNextTitle=!canCallNext?(prechecking?'No unchecked queue is waiting.':hasPrechecking?'No matching Done Pre-check queue is waiting.':'Assign one service window to Pre-Checking before calling any regular service window.'):'';
   const activeTicketId=String(t?.ticketId||'');
   if(remarksDraft.ticketId!==activeTicketId){
     remarksDraft={ticketId:activeTicketId,value:String(t?.remarks||'')};
@@ -1153,12 +1153,11 @@ async function queueAction(action,i){
    }
    staffSignature='';windowSignature='';render();
   });
-  if(result){
+  if(result&&!['call','recall'].includes(action)){
    const number=result.ticket?.queueNo||original?.queueNo||'';
    const message=action==='complete'?'Completed '+number+' and saved to the queue.':
     action==='completePrecheck'?'Completed '+number+' directly from Pre Checking and saved to Completed Queue.':
-    action==='donePrecheck'?'Finished Pre-check for '+number+'. Added it to Done Pre-check until a window is available.':
-    action==='recall'?'Recalled '+number+' (3 voice announcements).':'Called '+number+' (3 voice announcements).';
+    'Finished Pre-check for '+number+'. Added it to Done Pre-check until a window is available.';
    staffMessage(message,'ok');
   }
  }finally{
