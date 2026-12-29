@@ -9,11 +9,26 @@ async function initialize(){
  const test=await pool.getConnection()
  try{
   await test.beginTransaction()
-  await test.query('UPDATE queue_live SET payload=payload WHERE id=1')
-  await test.query("INSERT INTO queue_events VALUES(UUID(),UUID(),NOW(),JSON_ARRAY('startup test'))")
+  // Exercise the real SQL path inside a transaction. Never issue a public test number.
+  await test.query('SELECT payload FROM queue_live WHERE id=1 FOR UPDATE')
+  const db={}
+  const testTicket=run(db,{action:'register',firstName:'Startup',lastName:'Check',transaction:'NH',position:'Test'})
+  if(!testTicket.ok)throw Error('Registration failed')
+  await persist(test,db)
+  const [[saved]]=await test.query('SELECT payload FROM queue_live WHERE id=1')
+  for(const action of ['call','recall','complete']){
+   if(!run(saved.payload,{action,window:1}).ok)throw Error(action)
+   await persist(test,saved.payload)
+  }
   await test.rollback()
   console.log('Runtime write check passed and rolled back')
- }finally{test.release()}
+ }catch(e){await test.rollback();throw e}finally{test.release()}
+}
+async function persist(conn,data){
+   for(const event of data.QUEUE_HISTORY.splice(1)){
+    await conn.execute('INSERT INTO queue_events VALUES(?,?,?,?)',[event[0],event[1],event[2],JSON.stringify(event)])
+   }
+   await conn.execute('UPDATE queue_live SET payload=? WHERE id=1',[JSON.stringify(data)])
 }
 async function execute(params){
  const conn=await pool.getConnection()
@@ -24,10 +39,7 @@ async function execute(params){
   const data=row.payload
   const result=run(data,params)
   if(result.ok&&!read){
-   for(const event of data.QUEUE_HISTORY.splice(1)){
-    await conn.execute('INSERT INTO queue_events VALUES(?,?,?,?)',[event[0],event[1],event[2],JSON.stringify(event)])
-   }
-   await conn.execute('UPDATE queue_live SET payload=? WHERE id=1',[JSON.stringify(data)])
+   await persist(conn,data)
   }
   await conn.commit()
   return result
