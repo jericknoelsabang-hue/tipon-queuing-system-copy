@@ -3,6 +3,13 @@
 (()=>{'use strict';
 const C=window.TIPON_CONFIG||{}, $=id=>document.getElementById(id);
 const office=window.office;
+window.onlineRequest=async(action,params={})=>{
+ if(action==='listPdfTemplates')return []
+ if(action==='getPdfStatuses')return Object.fromEntries(params.tickets.map(x=>[x.ticketId,{status:'—',available:false}]))
+ const result=await jp(action,params)
+ if(result?.ok===false)throw Error(result.error)
+ return result
+};
 $('officeLabel').textContent=office.name+' · '+office.coop+' · '+office.platform;
 $('adminBack').hidden=!office.admin;
 if(!office.admin){
@@ -137,7 +144,7 @@ function error(e){let t=String(e?.message||e||'Unknown error');
 }
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
 async function jp(action,params={}){
- const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({...params,action,office:office.id}),signal:AbortSignal.timeout(30000)})
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({...params,action,office:office.id}),signal:AbortSignal.timeout(['download','saveTiponForm','uploadDocuments'].includes(action)?120000:30000)})
  if(response.status===401){location.replace('/');throw Error('Session expired.')}
  if(response.status===429)throw Error('Please wait a moment before retrying.')
  return response.json()
@@ -276,7 +283,7 @@ function renderOnlineQueueRows(){
   if(!body)return;
   const rows=(Array.isArray(onlineApplications)?onlineApplications:[]).filter(row=>!row.onsiteDone&&!['Deleted','Completed'].includes(row.stage));
   body.innerHTML=rows.length?rows.map(row=>{
-    return '<tr><td>'+esc(onlineQueueDate(row.date,true))+'</td><td><b>'+esc(row.number||'—')+'</b></td><td><b>'+esc(row.name||'—')+'</b></td><td>'+esc(row.transaction==='NH'?'New Hire':row.transaction==='RH'?'Rehire':row.transaction||'—')+'</td><td>'+esc(onlineQueueStage(row.stage))+'</td><td>'+esc(row.position||'—')+'</td></tr>';
+    return '<tr><td>'+esc(onlineQueueDate(row.date,true))+'</td><td><b>'+esc(row.number||'—')+'</b></td><td><b>'+esc(row.name||'—')+'</b></td><td>'+esc(row.transaction==='NH'?'New Hire':row.transaction==='RH'?'Rehire':row.transaction||'—')+'</td><td>'+esc(onlineQueueStage(row.stage))+'</td><td><button type="button" class="btn sm ghost" data-online-view="'+esc(row.id)+'">View ('+(row.files?.length||0)+')</button></td></tr>';
   }).join(''):'<tr><td colspan="6" class="empty">No online applicants waiting to check in.</td></tr>';
   if(count)count.textContent='Showing '+(rows.length?1:0)+'–'+rows.length+' of '+rows.length;
   if(statusNode){
@@ -393,11 +400,12 @@ function staff(){
   const tiponState=t&&tiponEligibleTransaction(t)?(tiponFormSaved.get(String(t.ticketId))||'checking'):'saved';
   const completeDisabled=!t||!connectionHealthy||activeWindowActions.has(String(i))||(tiponEligibleTransaction(t)&&tiponState!=='saved');
   const completeTitle=!t?'Call a queue first.':!connectionHealthy?'Connect to MySQL service to update the queue.':tiponEligibleTransaction(t)&&tiponState==='checking'?'Checking whether the Tipon Form has been saved.':tiponEligibleTransaction(t)&&tiponState!=='saved'?'Save the Tipon Form, including the applicant photo and signature, first.':'Complete this transaction.';
+  const docButton=t&&String(t.queueNo).startsWith('OL')?'<button class="btn ghost" data-doc-view="'+esc(t.ticketId)+'" type="button">Requirements</button>':'';
   const tiponButton=tiponVisible?'<button class="btn ghost" data-action="tiponForm" data-win="'+i+'" type="button"'+(tiponEnabled?'':' disabled')+' title="'+esc(tiponEnabled?'Open the Tipon applicant information form.':!t?'Call a New Hire, Rehire, or Transfer queue first.':'Available for New Hire, Rehire, and Transfer tickets only.')+'">Tipon Form</button>':'';
   $('staffWins').innerHTML='<div class="window-grid"><div class="window-card"><div class="split"><h3>Window '+i+'</h3><span class="pill">'+esc(txName)+'</span></div>'+
     '<div class="current">'+(t?'<b class="current-no">'+esc(t.queueNo)+'</b><strong>'+esc(t.name)+'</strong><small>'+esc(t.transactionName)+'</small>':'<small class="muted">No active applicant or member</small>')+'</div>'+
     '<p class="recruiter-label"><b>Recruiter:</b> '+esc(recruiter)+'</p>'+
-    '<div class="window-actions '+(prechecking?'prechecking':'standard')+'"><button class="btn primary" data-action="call" data-win="'+i+'" type="button"'+(callNextDisabled?' disabled':'')+(callNextTitle?' title="'+esc(callNextTitle)+'"':'')+'>Call Next</button>'+
+    '<div class="window-actions '+(prechecking?'prechecking':'standard')+'">'+docButton+'<button class="btn primary" data-action="call" data-win="'+i+'" type="button"'+(callNextDisabled?' disabled':'')+(callNextTitle?' title="'+esc(callNextTitle)+'"':'')+'>Call Next</button>'+
     '<button class="btn ghost" data-action="recall" data-win="'+i+'" type="button"'+(!t||!connectionHealthy?' disabled':'')+'>Recall</button>'+
     (prechecking?'<button class="btn success" data-action="donePrecheck" data-win="'+i+'" type="button"'+(donePrecheckDisabled?' disabled':'')+' title="'+esc(donePrecheckTitle)+'">Done Pre-check</button><button class="btn success" data-action="completePrecheck" data-win="'+i+'" type="button"'+(completePrecheckDisabled?' disabled':'')+' title="'+esc(completePrecheckTitle)+'">Complete</button>':'<button class="btn success" data-action="complete" data-win="'+i+'" type="button"'+(completeDisabled?' disabled':'')+' title="'+esc(completeTitle)+'">Complete</button>')+tiponButton+'</div>'+
     (prechecking?transferPanel+remarksPanel:remarksPanel)+'</div></div>';
@@ -1380,6 +1388,10 @@ $('backToWindows').onclick=()=>openStaffWindow(0);
 $('completedDateFilter').addEventListener('change',()=>{completedFilterDate=$('completedDateFilter').value;completedPage=0;pdfStatusRequest='';tableSignature.completed='';queueTables()});
 $('completedTransactionFilter').addEventListener('change',()=>{completedFilterTransaction=$('completedTransactionFilter').value;completedPage=0;pdfStatusRequest='';tableSignature.completed='';queueTables()});
 $('ct').addEventListener('change',event=>{const input=event.target.closest('[data-pdf-select]');if(!input)return;if(input.checked)completedPdfSelection.add(input.value);else completedPdfSelection.delete(input.value);bindCompletedPdfControls(filteredCompleted())});
+$('staffWins').addEventListener('click',e=>{
+ const button=e.target.closest('[data-doc-view]')
+ if(button)void openApplicantDocuments(button.dataset.docView,false)
+});
 $('onlineQueueRefresh').onclick=()=>void refreshOnlineQueue(true);
 $('onlineQueueBody').addEventListener('click',event=>{
   const button=event.target.closest('[data-online-view]');

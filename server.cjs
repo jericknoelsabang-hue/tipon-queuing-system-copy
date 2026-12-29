@@ -1,3 +1,4 @@
+const documents=require('./documents.cjs')
 const mysql=require('mysql2/promise'),express=require('express'),{rateLimit}=require('express-rate-limit')
 const run=require('./engine.cjs'),env=process.env
 const platformMap=require('./assets/coop-platform-map.js')
@@ -67,7 +68,7 @@ app.use((req,res,next)=>{
  res.set({'Cache-Control':'no-store','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
  if(req.method==='POST'&&(!req.is('application/json')||req.get('X-Tawag')!=='1'))return res.sendStatus(403)
  next()
-},express.json({limit:'16kb'}))
+},(req,res,next)=>req.path==='/api'?next():express.json({limit:'16kb'})(req,res,next))
 const authLimit=rateLimit({windowMs:60000,limit:20})
 app.get('/directory',async(req,res)=>res.json(await transaction(false,db=>db.offices.filter(o=>o.active))))
 app.post('/signup',authLimit,async(req,res)=>{
@@ -145,10 +146,10 @@ app.post('/manage',async(req,res)=>{
  res.json({ok:true})
 })
 const limit=rateLimit({windowMs:60000,limit:300})
-app.post('/api',limit,async(req,res)=>{
- const p=Object.fromEntries(Object.entries(req.body).map(([k,v])=>[k,String(v??'')]))
+app.post('/api',limit,express.json({limit:'15mb'}),async(req,res)=>{
+ const p=Object.fromEntries(Object.entries(req.body).filter(([,v])=>typeof v!=='object').map(([k,v])=>[k,String(v??'')]))
  check(p.action&&!p.bridge&&!p.online)
- const read=['state','health','publicConfig','onlineList','onlineRead'].includes(p.action)
+ const read=['state','health','publicConfig','onlineList','onlineRead','getDocuments','download','getTiponForm','tiponFormStatus'].includes(p.action)
  const result=await transaction(!read,async(db,conn)=>{
   const publicCall=['register','publicConfig','onlineSubmit','onlineRead','checkInNumber'].includes(p.action)
   const who=identity(db,req)
@@ -156,10 +157,11 @@ app.post('/api',limit,async(req,res)=>{
   check(office,publicCall?'Scan your office QR code.':'Please sign in again.',publicCall?400:401)
   if(!publicCall){
    check(office.id===p.office,'Office changed. Sign in again.',401)
-   if(!who.admin)check(['health','state','stopVoice','onlineList','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide','setQueueGuide','announcementChunk','setAnnouncement','addTx','editTx','deleteTx','restoreTx'].includes(p.action),'Admin access required.',403)
+   if(!who.admin)check(['getDocuments','download','uploadDocuments','getTiponForm','tiponFormStatus','saveTiponForm','health','state','stopVoice','onlineList','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide','setQueueGuide','announcementChunk','setAnnouncement','addTx','editTx','deleteTx','restoreTx'].includes(p.action),'Admin access required.',403)
    if(p.batch)p.batch=office.id+'_'+p.batch
   }
   const data=db.queues[office.id]
+  if(['getDocuments','download','uploadDocuments','getTiponForm','tiponFormStatus','saveTiponForm'].includes(p.action))return documents.handle(conn,office.id,data,req.body)
   let answer
   if(p.action==='onlineList'){
    return (data.online||[]).filter(x=>!x.onsiteDone).map(({id,number,name,transaction,date,position,stage,files})=>({id,number,name,transaction,date,position,stage,files})).reverse()
@@ -175,11 +177,14 @@ app.post('/api',limit,async(req,res)=>{
    if(existing)return {ok:true,number:existing.number}
    const tx=p.transaction
    check(['NH','RH'].includes(tx)&&run(data,{action:'publicConfig'}).transactions.some(t=>t.code===tx),'This transaction is not available at this office.')
-   const name=field(p,'firstName',50)+' '+field(p,'lastName',50)
-   const position=field(p,'position',100)
+   const info=documents.profile(req.body.answers)
+   const name=field(info,'First Name',50)+' '+field(info,'Last Name',50)
+   const position=String(info.Position||'Online recruitment').slice(0,100)
    db.onlineSequence=(db.onlineSequence||0)+1
    const number='OL'+tx+'-'+String(db.onlineSequence).padStart(6,'0')
    const item={id:uuid(),key,transaction:tx,number,name,position,date:new Date().toISOString(),issued:data.day,stage:'Queued',files:[]}
+   await documents.saveProfile(conn,office.id,item.id,info)
+   item.files=(await documents.upload(conn,office.id,item.id,req.body.files)).map(x=>({id:x.id}))
    data.online??=[]
    data.online.push(item)
    answer={ok:true,number}
@@ -249,5 +254,17 @@ const options={host:'mysql-3c25906e-tipon-ec74.l.aivencloud.com',port:28688,data
 const pool=mysql.createPool({...options,user:'tawag_runtime',password:env.DB_PASSWORD,connectionLimit:5})
 const app=createPortal(pool,env)
 if(!env.ADMIN_HASH||!env.DB_PASSWORD)throw Error('Missing credentials')
-pool.query("SELECT id FROM queue_live WHERE id=1").then(()=>app.listen(env.PORT||3000,()=>console.log('Office portal ready'))).catch(e=>{console.error(e.code);process.exit(1)})
+async function bootstrap(){
+ if(env.INIT_PASSWORD){
+  const c=await mysql.createConnection({...options,user:'tawag_docs_setup',password:env.INIT_PASSWORD})
+  try{
+   await c.query('CREATE TABLE IF NOT EXISTS queue_private (office CHAR(36) NOT NULL,ticket CHAR(36) NOT NULL,file_id VARCHAR(40) NOT NULL,filename VARCHAR(160) NOT NULL,mime VARCHAR(60) NOT NULL,body MEDIUMBLOB NOT NULL,PRIMARY KEY(office,ticket,file_id)) ENGINE=InnoDB')
+   await c.query("GRANT SELECT,INSERT,UPDATE ON tipon_tawag.queue_private TO 'tawag_runtime'@'%'")
+  }finally{await c.end()}
+ }
+ await pool.query('SELECT id FROM queue_live WHERE id=1')
+ await pool.query('SELECT file_id FROM queue_private LIMIT 0')
+ console.log('Private table ready')
+}
+bootstrap().then(()=>app.listen(env.PORT||3000,()=>console.log('Office portal ready'))).catch(e=>{console.error(e.code);process.exit(1)})
 }

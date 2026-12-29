@@ -1,55 +1,368 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><link rel="icon" href="/assets/favicon.png"><title>Online Queue · TIPON TAWAG</title><link rel="stylesheet" href="/portal.css">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><link rel="icon" href="/assets/favicon.png">
+<title>TIPON TAWAG · Online Queue</title>
 <style>
-body{min-height:100svh;background:linear-gradient(#092f57,#105787) top/100% 245px no-repeat,#f0f6fa}
-main{max-width:700px;padding-top:36px}.identity{justify-content:center;color:white;font-size:21px;font-weight:750;margin-bottom:26px}.identity img{width:48px;border-radius:11px}
-article{padding:clamp(20px,5vw,38px)}#location{font-weight:650;color:#096797;background:#edf6fd;padding:12px 16px;border-radius:9px;margin:14px 0 20px}
-form{margin-top:22px}button.primary{padding:15px}#number{display:block;font-size:clamp(26px,7vw,48px);font-weight:800;color:#094771;padding:22px 0}#receipt{text-align:center;padding:12px 0}
+:root{font:16px/1.55 system-ui,sans-serif;color:#093952;background:#eef6fa}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:white;border-top:6px solid #f6b642;text-align:center;padding:22px;font-size:24px;font-weight:800}
+main{max-width:870px;margin:auto;padding:24px}
+main.staff{max-width:1400px}
+h1{font-size:clamp(26px,5vw,42px);margin:.2em 0 .6em;text-align:center}
+section,fieldset{background:white;border:1px solid #cfe2ed;border-radius:15px;padding:18px;margin:16px 0}
+.chat-card{margin-top:20px;padding-top:18px;border-top:1px solid #d8e8f0}.chat-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.chat-heading h3{margin:0}.chat-heading [data-refresh-chat]{padding:5px 10px;min-height:32px;font-size:12px;line-height:1.2}.chat-thread{display:flex;flex-direction:column;gap:10px;max-height:340px;overflow:auto;padding:12px;margin:12px 0;background:#f7fbfd;border:1px solid #d6e7ef;border-radius:10px}.chat-bubble{max-width:88%;padding:10px 12px;border-radius:12px;background:#e8f2f7;overflow-wrap:anywhere}.chat-bubble.recruiter{align-self:flex-start}.chat-bubble.applicant{align-self:flex-end;background:#087da5;color:white}.chat-meta{display:flex;justify-content:space-between;gap:12px;font-size:12px;font-weight:700}.chat-meta time{font-weight:400;opacity:.8}.chat-bubble p{margin:5px 0 0;white-space:pre-wrap}.chat-compose{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}.chat-compose label{margin:0}.chat-compose textarea{min-height:64px}.chat-compose button{height:44px;white-space:nowrap}
+@media(max-width:600px){.chat-compose{grid-template-columns:1fr}.chat-compose button{width:100%}}
+legend{font-size:clamp(17px,2.4vw,21px);font-weight:750;padding:0 9px;max-width:100%}
+.grid{display:grid;gap:16px}
+.form-row{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));align-items:end;gap:14px}
+fieldset,.question,label{min-width:0}
+label,.question,legend{overflow-wrap:anywhere}
+label{align-content:start}
+textarea{resize:vertical}
+.form-row .question>input:not([type=checkbox]),
+.form-row .question>select,
+.form-row .question>textarea{height:42px;min-height:42px}
+.form-row:has(.question>textarea) .question>input:not([type=checkbox]),
+.form-row:has(.question>textarea) .question>select,
+.form-row:has(.question>textarea) .question>textarea{height:64px;min-height:64px}
+.form-row:has(.question>textarea) .question>textarea{resize:vertical}
+.file-picker{position:relative;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;min-height:44px;padding:8px;border:1px solid #bed8e7;border-radius:8px;background:#f8fcff;cursor:pointer;text-align:center}
+.file-picker input[type=file]{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}
+.file-picker:focus-within{outline:2px solid #0879a4;outline-offset:2px}
+.file-picker-button{padding:2px 10px;border:1px solid #bed8e7;border-radius:5px;background:#fff}
+.file-picker-name{min-width:0;overflow-wrap:anywhere}
+input[type=file]{max-width:100%}
+.required{color:#bd2031}
+.field-invalid input:not([type=checkbox]),.field-invalid select,.field-invalid textarea,.field-invalid .file-picker{border-color:#d93025!important;background:#fff7f6!important;box-shadow:0 0 0 1px #d93025}
+.field-invalid .choice input[type=checkbox]{outline:2px solid #d93025;outline-offset:2px}
+.field-invalid>span:first-child,.field-invalid>strong{color:#b3261e}
+.submit-row,.certification{text-align:center}.booking-form .submit-row{text-align:center}
+.certification label.choice{display:flex;flex-direction:row;justify-content:center;align-items:flex-start;max-width:760px;margin:8px auto 0;gap:8px}.certification label.choice span{flex:1;text-align:left}
+.certification span{line-height:1.55}
+.certification input[type=checkbox]{appearance:auto;flex:0 0 16px;width:16px;height:16px;padding:0;margin:3px 0 0;border:0;border-radius:3px}
+.work-group+.work-group{padding-top:14px;border-top:1px solid #dae9f1}
+.work-group h3{margin:0 0 12px;font-size:16px}
+.instructions p{margin:.45em 0 .85em}
+.arrival-instruction{text-align:center;max-width:640px;margin:18px auto 10px;color:#557992;font-weight:650}
+.queue-guidance{text-align:center;max-width:680px;margin:16px auto;color:#557992;font-weight:650}
+.queue-ready-heading{text-align:center;margin:14px 0 4px}
+.queue-badge{display:block;width:max-content;max-width:100%;margin:8px auto;padding:5px 11px;border-radius:999px;background:#e5f5fc;color:#08739c;font-size:12px;font-weight:800}
+.queue-code{display:block;text-align:center;font-size:clamp(42px,9vw,72px);line-height:1.08;letter-spacing:.02em;font-weight:850;color:#0879a4;margin:12px auto 18px;overflow-wrap:anywhere}
+.applicant-arrival{text-align:center;padding:clamp(22px,4vw,36px)}
+.applicant-arrival>h2{text-align:center;font-size:clamp(24px,4vw,34px);line-height:1.2;margin:0 0 14px}
+.applicant-arrival .appointment-date{text-align:center;margin:10px 0 16px}
+.applicant-arrival .submit-row{margin-top:14px}
+.application-approved .booking-form{max-width:100%}
+@media(max-width:520px){.applicant-arrival{padding:20px 16px}.queue-code{font-size:clamp(40px,12vw,60px)}}
+
+@media(max-width:670px){.form-row{grid-template-columns:repeat(min(var(--columns),2),minmax(0,1fr))}}
+@media(max-width:450px){.form-row{grid-template-columns:1fr}}
+label{display:grid;gap:5px;font-size:14px;font-weight:650}
+label.choice{display:flex;align-items:center;font-weight:400}
+input,textarea,select,button{font:inherit;border-radius:8px;border:1px solid #bed8e7;padding:9px;min-width:0}
+input,textarea,select{width:100%;background:#f8fcff;color:inherit}
+input[type=checkbox]{width:auto}
+button{cursor:pointer;color:white;background:#0879a4;border-color:#0879a4;font-weight:700}
+button:disabled{opacity:.55;cursor:default}
+a{color:#075477}
+table{width:100%;border-collapse:collapse}
+th,td{padding:11px;text-align:left;border-bottom:1px solid #dae9f1;vertical-align:top}
+th{background:#eef6fa}
+.scroll{overflow:auto}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.message{overflow-wrap:anywhere;white-space:pre-wrap;background:#eef6fa;padding:10px;border-radius:7px}
+#notice{color:#8c2a25}
+small{font-weight:400}
+[hidden]{display:none!important}
+/* Keep section headings inside the card while retaining fieldset semantics. */
+fieldset > legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid #dae8ef;
+  line-height: 1.35;
+}
+fieldset > legend + * { clear: both; }
+form :is(fieldset, section) { padding: clamp(16px, 3vw, 24px); min-inline-size: 0; }
+form :is(.grid, .form-row, label, .question) > * { min-inline-size: 0; max-inline-size: 100%; }
+form :is(p, li, button) { overflow-wrap: anywhere; }
+form select { text-overflow: ellipsis; }
+@media (max-width: 520px) {
+  main { padding: 16px 12px; }
+  .form-row { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
-<main><div class="identity"><img src="/assets/tipon-icon.png" alt="">tipón TAWAG</div>
-<article><div class="eyebrow">Recruitment</div><h1>Online Queue</h1><div id="location"><!--office-name--></div>
-<div id="notice" role="alert"></div>
-<form id="booking" class="pair" method="post" hidden>
-<label class="wide">Recruitment transaction<select name="transaction" required><option value="">Select a transaction</option></select></label>
-<label>First name<input name="firstName" maxlength="50" autocomplete="given-name" required></label>
-<label>Last name<input name="lastName" maxlength="50" autocomplete="family-name" required></label>
-<label class="wide">Position<input name="position" required maxlength="100" placeholder="Position applied for"></label>
-<p class="wide">Save your number and scan this office’s QR code when you arrive. You’ll join the service queue after check-in.</p>
-<button class="primary wide">Get queue number</button></form>
-<div id="receipt" role="status" hidden><h2>Your online queue number</h2><output id="number"></output><p id="instructions"></p></div></article></main>
+</head>
+<body><header><img src="assets/tipon-logo-hd.webp" alt="TIPON Federation" width="118" style="vertical-align:middle;margin-right:12px">TAWAG</header>
+<main><h1 id="heading">Online recruitment</h1><p style="text-align:center;font-weight:700"><!--office-name--></p><p id="notice" role="status" hidden></p><div id="screen"></div><p id="backup" hidden><a id="backupLink" rel="noopener">Open the direct Online Queue page</a></p></main>
+<script src="config.js?v=queue-number-display-20261203"></script>
+
+<script id="recruitment-fields" type="application/json">[{"title":"A. Personal Information"},{"choices":[],"help":"","id":"74984078","other":false,"required":true,"title":"Last Name","type":"TEXT"},{"choices":[],"help":"","id":"1786302985","other":false,"required":true,"title":"First Name","type":"TEXT"},{"choices":[],"help":"","id":"642056592","other":false,"required":true,"title":"Middle Name","type":"TEXT"},{"choices":["Jr.","Sr.","I","II","III","IV","N/A"],"help":"","id":"262899878","other":false,"required":true,"title":"Suffix","type":"TEXT"},{"choices":[],"help":"","id":"1898254499","other":false,"required":true,"title":"Date of Birth","type":"DATE"},{"choices":[],"help":"","id":"810008459","other":false,"required":true,"title":"Place of Birth (City/Province)","type":"TEXT"},{"choices":["Filipino"],"help":"","id":"853490848","other":false,"required":true,"title":"Nationality","type":"TEXT"},{"choices":["Male","Female","Prefer not to say"],"help":"","id":"1660058519","other":false,"required":true,"title":"Gender","type":"TEXT"},{"choices":["Single","Married","Separated","Widow"],"help":"","id":"1598157136","other":false,"required":true,"title":"Civil Status","type":"TEXT"},{"choices":["Roman Catholic","Protestants","Islam","Iglesia Ni Cristo","Aglipayan","Christian","Born Again Christian","Buddhist","Jew","Hindu","Jehovah's Witnesses","Methodist","Pentecostal","Orthodox","Episcopal","Lutheran","Mormon","Seventh-Day Adventists","Baptist","Evangelical","Shintoist","Muslim","Maguindanao","Panon","Four Square","Apostolic","Alliance","Assembly of God","Atheist","Jesus is Lord","Alliance Baptist","Apostolic Believer","Apostolic Christian","Apostolic Pentecostal","Baha'i Faith","Baptist Alliance","Bible Baptist Church","Charistmatic","Charistmatic Gospel","Christian Alliance","Christian Baptist","Christian Catholic","Christian Evangelical","Christian Faith","Christian Fellowship","Christian Spiritist","Church Body of Christ","Church of Christ","Church of Christ Restored","Church of God","Church of Jesus Christ","Dating Daan","Divine Church of Christ","Divine Crusaders","El Shaddai","Evangelical Church","Option 57","Evangelise","FourSquare Gospel","Free Methodist","Fundamental Baptist","General Baptist","Grace Gospel Church","Happy Church","Heavens Throne Church","Hope Charismatic","Iglesia ng Diyos","Jesus Miracle Crusade","Kingdom of Jesus Christ","Life Outreach Ministries","Living Gospel","Living Temple of God","Missionary Baptist","Mount Olive Gospel","New Apostolic Church","New Hope","Oneness (Pentecostal)","Pagan","Reformed Baptist","Reformed Evangelical","Salvation Army","Sikhism","Southern Baptist","Taoism","Yahweh","AMC","Bible Baptist","BBF","Charismatic","Charismatic Gospel","Church of God Internation","Foursquare","IFI","Latter-day Saints (Mormon)","MCGI","Philippine Catholic","The Church of Jesus Christ","United Methodist Church","United Pentecostal Church","Universal Church of God","Wesleyan Church","Other Religion","N/A"],"help":"","id":"2079887414","other":false,"required":false,"title":"Religion","type":"TEXT"},{"choices":[],"help":"","id":"1512893039","other":false,"required":false,"title":"Blood Type","type":"TEXT"},{"choices":[],"help":"","id":"367797559","other":false,"required":false,"title":"Height (cm)","type":"TEXT"},{"choices":[],"help":"","id":"2116504275","other":false,"required":false,"title":"Weight (kg)","type":"TEXT"},{"title":"B. Address and Contact Information"},{"choices":[],"help":"","id":"2047481880","other":false,"required":true,"title":"Present House No. / Street / Subdivision","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"1936237321","other":false,"required":true,"title":"Present Barangay","type":"TEXT"},{"choices":[],"help":"","id":"759593436","other":false,"required":true,"title":"Present Municipality / City","type":"TEXT"},{"choices":[],"help":"","id":"466167262","other":false,"required":true,"title":"Present Province","type":"TEXT"},{"choices":["Yes","No"],"help":"","id":"1697397822","other":false,"required":false,"title":"Is your permanent address the same as your present address?\n\nIf Yes, you do not need to fill out the Permanent Address section. If No, please provide your complete permanent address.","type":"TEXT"},{"choices":[],"help":"","id":"1479570217","other":false,"required":false,"title":"Permanent House No. / Street / Subdivision","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"615369940","other":false,"required":false,"title":"Permanent Barangay","type":"TEXT"},{"choices":[],"help":"","id":"1943407830","other":false,"required":false,"title":"Permanent Municipality / City","type":"TEXT"},{"choices":[],"help":"","id":"1598829728","other":false,"required":false,"title":"Permanent Province","type":"TEXT"},{"choices":[],"help":"","id":"710830384","other":false,"required":true,"title":"Mobile Number","type":"TEXT"},{"choices":[],"help":"","id":"1036708057","other":false,"required":true,"title":"Email / Gmail Address","type":"PARAGRAPH_TEXT"},{"title":"C. Government Mandated Benefits"},{"choices":[],"help":"","id":"1474605969","other":false,"required":true,"title":"SSS No.","type":"TEXT"},{"choices":[],"help":"","id":"1139536036","other":false,"required":true,"title":"PhilHealth No.","type":"TEXT"},{"choices":[],"help":"","id":"923481882","other":false,"required":true,"title":"Pag-IBIG No.","type":"TEXT"},{"choices":[],"help":"","id":"2084471595","other":false,"required":true,"title":"TIN","type":"TEXT"},{"title":"D. Family and Emergency Contact"},{"choices":[],"help":"","id":"1581870058","other":false,"required":false,"title":"Father's Name\n(Last Name, First Name Middle Name)","type":"TEXT"},{"choices":[],"help":"","id":"1528229365","other":false,"required":false,"title":"Father's Mobile Number/ Email","type":"TEXT"},{"choices":[],"help":"","id":"1970888119","other":false,"required":false,"title":"Father's Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"867174197","other":false,"required":true,"title":"Mother's Maiden Name\n(Last Name, First Name Middle Name)","type":"TEXT"},{"choices":[],"help":"","id":"526183948","other":false,"required":false,"title":"Mother's  Mobile Number/ Email","type":"TEXT"},{"choices":[],"help":"","id":"1838042333","other":false,"required":false,"title":"Mother's Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"1052367465","other":false,"required":false,"title":"Spouse's Name\n(Last Name, First Name Middle Name)","type":"TEXT"},{"choices":[],"help":"","id":"1539054831","other":false,"required":false,"title":"Spouse's  Mobile Number/ Email","type":"TEXT"},{"choices":[],"help":"","id":"1419347677","other":false,"required":false,"title":"Spouse's Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"1443357282","other":false,"required":true,"title":"Emergency Contact Person\n(Last Name, First Name Middle Name)","type":"TEXT"},{"choices":[],"help":"","id":"1143292976","other":false,"required":false,"title":"Emergency Contact Relationship","type":"TEXT"},{"choices":[],"help":"","id":"1603486038","other":false,"required":true,"title":"Emergency Mobile Number","type":"TEXT"},{"choices":[],"help":"","id":"1094738090","other":false,"required":false,"title":"Emergency Contact Address","type":"PARAGRAPH_TEXT"},{"title":"E. Dependents"},{"choices":[],"help":"","id":"71441379","other":false,"required":true,"title":"Dependent 1 - Name\n(Last Name, First Name Middle Name)","type":"TEXT"},{"choices":[],"help":"","id":"720795815","other":false,"required":true,"title":"Dependent 1 - Relationship","type":"TEXT"},{"choices":[],"help":"","id":"630123604","other":false,"required":true,"title":"Dependent 1 - Date of Birth","type":"DATE"},{"choices":[],"help":"","id":"819269901","other":false,"required":false,"title":"Dependent 2 - Name\n(Last Name, First Name Middle Name)","type":"TEXT"},{"choices":[],"help":"","id":"987930582","other":false,"required":false,"title":"Dependent 2 - Relationship","type":"TEXT"},{"choices":[],"help":"","id":"935960099","other":false,"required":false,"title":"Dependent 2 - Date of Birth","type":"DATE"},{"choices":[],"help":"","id":"1570017776","other":false,"required":false,"title":"Dependent 3 - Name\n(Last Name, First Name Middle Name)","type":"TEXT"},{"choices":[],"help":"","id":"550680786","other":false,"required":false,"title":"Dependent 3 - Relationship","type":"TEXT"},{"choices":[],"help":"","id":"880206897","other":false,"required":false,"title":"Dependent 3 - Date of Birth","type":"DATE"},{"title":"F. Educational Background"},{"choices":[],"help":"","id":"1842666660","other":false,"required":false,"title":"Elementary - Name of School","type":"TEXT"},{"choices":[],"help":"","id":"1589385551","other":false,"required":false,"title":"Elementary - Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"315856352","other":false,"required":false,"title":"Elementary - From","type":"TEXT"},{"choices":[],"help":"","id":"549141742","other":false,"required":false,"title":"Elementary - To","type":"TEXT"},{"choices":[],"help":"","id":"1806598088","other":false,"required":false,"title":"High School - Name of School","type":"TEXT"},{"choices":[],"help":"","id":"790234167","other":false,"required":false,"title":"High School - Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"869236150","other":false,"required":false,"title":"High School - From","type":"TEXT"},{"choices":[],"help":"","id":"1664875337","other":false,"required":false,"title":"High School - To","type":"TEXT"},{"choices":[],"help":"","id":"1579028904","other":false,"required":false,"title":"College - Name of School","type":"TEXT"},{"choices":[],"help":"","id":"381229369","other":false,"required":false,"title":"College - Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"1728782279","other":false,"required":false,"title":"College - From","type":"TEXT"},{"choices":[],"help":"","id":"462706601","other":false,"required":false,"title":"College - To","type":"TEXT"},{"choices":[],"help":"","id":"1721835668","other":false,"required":false,"title":"College - Course","type":"TEXT"},{"choices":[],"help":"","id":"513141251","other":false,"required":false,"title":"Post Graduate / Vocational - Name of School","type":"TEXT"},{"choices":[],"help":"","id":"1802308529","other":false,"required":false,"title":"Post Graduate / Vocational - Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"499084883","other":false,"required":false,"title":"Post Graduate / Vocational - From","type":"TEXT"},{"choices":[],"help":"","id":"869197130","other":false,"required":false,"title":"Post Graduate / Vocational - To","type":"TEXT"},{"choices":[],"help":"","id":"530321855","other":false,"required":false,"title":"Post Graduate / Vocational - Course","type":"TEXT"},{"title":"G. Work Experience (Current / Latest First) "},{"choices":[],"help":"","id":"2146553103","other":false,"required":false,"title":"Work 1 -  Position","type":"TEXT"},{"choices":[],"help":"","id":"292212994","other":false,"required":false,"title":"Work 1 -  Company","type":"TEXT"},{"choices":[],"help":"","id":"673517864","other":false,"required":false,"title":"Work 1 -  Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"300963664","other":false,"required":false,"title":"Work 1 - Tel. No.","type":"TEXT"},{"choices":[],"help":"","id":"533737104","other":false,"required":false,"title":"Work 1 -  From","type":"TEXT"},{"choices":[],"help":"","id":"602012970","other":false,"required":false,"title":"Work 1 -  To","type":"TEXT"},{"choices":[],"help":"","id":"1725856123","other":false,"required":false,"title":"Work 1 -  Reason for Leaving","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"2115116474","other":false,"required":false,"title":"Work 2 - Position","type":"TEXT"},{"choices":[],"help":"","id":"197642045","other":false,"required":false,"title":"Work 2 - Company","type":"TEXT"},{"choices":[],"help":"","id":"829107294","other":false,"required":false,"title":"Work 2 - Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"1394855669","other":false,"required":false,"title":"Work 2 - Tel. No.","type":"TEXT"},{"choices":[],"help":"","id":"283726248","other":false,"required":false,"title":"Work 2 - From","type":"TEXT"},{"choices":[],"help":"","id":"1710072678","other":false,"required":false,"title":"Work 2 - To","type":"TEXT"},{"choices":[],"help":"","id":"617191038","other":false,"required":false,"title":"Work 2 - Reason for Leaving","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"2085337062","other":false,"required":false,"title":"Work 3 - Position","type":"TEXT"},{"choices":[],"help":"","id":"159735650","other":false,"required":false,"title":"Work 3 - Company","type":"TEXT"},{"choices":[],"help":"","id":"1178993263","other":false,"required":false,"title":"Work 3 - Address","type":"PARAGRAPH_TEXT"},{"choices":[],"help":"","id":"1855658444","other":false,"required":false,"title":"Work 3 - Tel. No.","type":"TEXT"},{"choices":[],"help":"","id":"798682322","other":false,"required":false,"title":"Work 3 - From","type":"TEXT"},{"choices":[],"help":"","id":"1427185075","other":false,"required":false,"title":"Work 3 - To","type":"TEXT"},{"choices":[],"help":"","id":"419227404","other":false,"required":false,"title":"Work 3 - Reason for Leaving","type":"PARAGRAPH_TEXT"},{"choices":["I hereby certify that all information I have provided is true, accurate, and complete. I consent to the processing of my personal data in accordance with the **Data Privacy Act of 2012 (RA 10173) and other applicable laws**."],"help":"","id":"1169090891","other":false,"required":true,"title":"Certification","type":"CHECKBOX"}]</script>
 <script>
-const $=id=>document.getElementById(id),office=new URLSearchParams(location.search).get('office'),form=$('booking')
-const storageKey='tawag-online-'+office
-async function api(action,input={}){
- const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({action,office,...input})})
- if(response.status===429)throw Error('Please wait a minute before trying again.')
- const result=await response.json()
- if(!result.ok)throw Error(result.error||'Could not load the queue.')
+const onlineParams=new URLSearchParams(location.search);
+const init={view:onlineParams.get('online')==='onsite'?'onsite':'applicant',token:location.hash.slice(1),site:onlineParams.get('site')||''};
+const root=document.getElementById('screen'), notice=document.getElementById('notice');
+let token=init.token, fields=[], running=false, confirmedTicket=null;
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const office=onlineParams.get('office')
+async function api(action,data={}){
+ const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({token,...data,office,action:({submit:'onlineSubmit',read:'onlineRead'})[action]||action})})
+ if(res.status===429)throw Error('Please wait a minute and try again.')
+ const result=await res.json()
+ if(!result.ok)throw Error(result.error||'Unable to save your application.')
  return result
 }
-function receipt(item){
- $('notice').textContent='';form.hidden=true;$('receipt').hidden=false
- $('number').textContent=item.number
- $('instructions').textContent=item.stage==='Arrived'?'Checked in. Please wait for your number to be called.':'Take a screenshot. At the office, scan the QR code, select Yes, enter this number and press Done.'
+const star='<span class="required" aria-label="required">*</span>';
+const marked=(value,required)=>esc(value)+(required?' '+star:'');
+const form=(action,contents,label)=>'<form data-action="'+action+'"'+(action==='submit'?' novalidate':'')+(action==='book'?' class="booking-form"':'')+'>'+contents+'<p'+(['submit','upload','book'].includes(action)?' class="submit-row"':'')+'><button type="submit">'+label+'</button></p></form>';
+const field=(name,label,type='text',attrs='')=>'<label><span>'+esc(label.replace(/ \*$/,''))+(label.endsWith(' *')?' '+star:'')+'</span><input name="'+name+'" type="'+type+'" '+attrs+'></label>';
+const docs='<label><span>Upload Pre-Requirements Documents (PDF or JPEG) '+star+'</span><span class="file-picker"><input name="docs" type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg" multiple required><span class="file-picker-button" aria-hidden="true">Choose Files</span><span class="file-picker-name" aria-live="polite">No file chosen</span></span><small>Up to 5 MB per file and 10 MB per upload.</small></label>';
+const filesToData=async files=>{
+  if(files.length>5||files.some(f=>f.size>5*1024*1024)||files.reduce((n,f)=>n+f.size,0)>10*1024*1024)throw Error('Choose up to five files, no more than 5 MB each and 10 MB total.');
+  return Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve({name:file.name,data:reader.result.split(',')[1]});
+    reader.onerror=()=>reject(Error('File could not be read.'));
+    reader.readAsDataURL(file);
+  })));
+};
+function question(q){
+  const title=marked(q.title,q.required), name='q'+q.id, required=q.required?' required':'';
+  const help=q.help?'<small>'+esc(q.help)+'</small>':'';
+  if(q.type==='CHECKBOX'){
+    const certification=q.title==='Certification';
+    const text=value=>esc(value).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+    return '<div class="question'+(certification?' certification':'')+'" data-id="'+q.id+'"><strong>'+title+'</strong>'+help+q.choices.map(c=>'<label class="choice"><input type="checkbox" name="'+name+'" value="'+esc(c)+'"'+(q.required&&q.choices.length===1?' required':'')+'><span>'+text(c)+'</span></label>').join('')+(q.other?field(name,'Other'):'')+'</div>';
+  }
+  let control;
+  if(q.choices.length)control='<select name="'+name+'"'+required+'><option value="">Select an option</option>'+q.choices.map(c=>'<option>'+esc(c)+'</option>').join('')+(q.other?'<option value="__other">Other</option>':'')+'</select>'+(q.other?'<input name="'+name+'Other" placeholder="Specify other" hidden>':'');
+  else if(q.title==='Email / Gmail Address'||q.title==='Mobile Number'){
+    control='<input name="'+name+'" type="'+(q.title==='Mobile Number'?'tel':'email')+'"'+required+'>';
+  }
+  else if(q.type==='PARAGRAPH_TEXT')control='<textarea name="'+name+'" maxlength="1500"'+required+'></textarea>';
+  else control='<input name="'+name+'" type="'+({DATE:'date',DATETIME:'datetime-local',TIME:'time'}[q.type]||'text')+'" maxlength="1500"'+required+'>';
+  return '<label class="question" data-id="'+q.id+'"><span>'+title+'</span>'+help+control+'</label>';
 }
-async function init(){
- const token=location.hash.slice(1)
- if(token)return receipt(await api('onlineRead',{token}))
- const options=(await api('publicConfig')).transactions.filter(t=>['NH','RH'].includes(t.code))
- if(!options.length)throw Error('Online recruitment is unavailable at this office.')
- options.forEach(t=>form.elements.transaction.add(new Option(t.name,t.code)))
- form.hidden=false
+const instructions='<section class="instructions" aria-label="Application instructions">'+
+  '<strong>Application Instructions</strong><p>Please complete all applicable information accurately and truthfully. <strong>Fields marked with an asterisk ('+star+') are required.</strong></p>'+
+  '<p>After submitting your application, screenshot your queue number. At the office, scan the queuing QR code, enter your online queue number, and press Done.</p></section>';
+const row=items=>'<div class="form-row" style="--columns:'+items.length+'">'+items.map(question).join('')+'</div>';
+const rows=(items,sizes)=>{
+  let offset=0;
+  return sizes.map(size=>{const part=items.slice(offset,offset+size);offset+=size;return part.length?row(part):'';}).join('')+
+    (offset<items.length?items.slice(offset).map(item=>row([item])).join(''):'');
+};
+function sectionLayout(group){
+  const items=group.items;
+  switch(group.title[0]){
+    case 'A':return rows(items,[3,3,3,4]);
+    case 'B':return rows(items,[3,2,2,2,2]);
+    case 'C':return rows(items,[2,2]);
+    case 'D':return rows(items,[3,3,3,3,1]);
+    case 'E':return rows(items,[3,3,3]);
+    case 'F':return rows(items,[2,2,2,2,2,2,1,2,2,1]);
+    case 'G': {
+      const groups=new Map();
+      for(const item of items){
+        const key=item.title.match(/^Work (\d+)/)?.[1]||'';
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(item);
+      }
+      return Array.from(groups,([number,fields])=>number?
+        '<div class="work-group grid"><h3>Work '+number+'</h3>'+rows(fields,[3,3,1])+'</div>':rows(fields,[1])).join('');
+    }
+    default:return rows(items,[]);
+  }
 }
-form.onsubmit=async e=>{
- e.preventDefault()
- const button=form.querySelector('button');button.disabled=true
- try{
-  const token=sessionStorage.getItem(storageKey)||Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')
-  sessionStorage.setItem(storageKey,token)
-  const item=await api('onlineSubmit',{token,...Object.fromEntries(new FormData(form))})
-  history.replaceState(null,'','#'+token)
-  sessionStorage.removeItem(storageKey);receipt(item)
- }catch(error){$('notice').textContent=error.message}finally{button.disabled=false}
+function syncApplication(form){
+  if(form?.dataset.action!=='submit')return;
+  const same=fields.find(q=>q.title.startsWith('Is your permanent address'));
+  const showPermanent=/^no\b/i.test(form.elements['q'+same?.id]?.value||'');
+  for(const item of fields.filter(q=>q.title.startsWith('Permanent '))){
+    const wrapper=form.querySelector('[data-id="'+item.id+'"]');
+    wrapper.hidden=!showPermanent;
+    for(const control of wrapper.querySelectorAll('input,select,textarea')){
+      control.disabled=!showPermanent;
+      control.required=showPermanent&&item.required;
+    }
+  }
+  form.querySelectorAll('.form-row').forEach(row=>{row.hidden=Array.from(row.children).every(child=>child.hidden);});
+  const submitButton=form.querySelector('button[type="submit"], .submit-row button');
+  if(submitButton)submitButton.disabled=false;
 }
-init().catch(error=>$('notice').textContent=error.message)
-</script></html>
+function markInvalid(wrapper,control){
+  if(wrapper)wrapper.classList.add('field-invalid');
+  if(control)control.setAttribute('aria-invalid','true');
+}
+function clearInvalidControl(control){
+  if(!control)return;
+  const wrapper=control.closest('.question')||control.closest('label');
+  if(!wrapper)return;
+  const group=wrapper.dataset.id?fields.find(item=>item.id===wrapper.dataset.id):null;
+  let valid;
+  if(group?.type==='CHECKBOX'){
+    valid=wrapper.querySelectorAll('input[type="checkbox"]:checked').length>0;
+  }else{
+    const controls=Array.from(wrapper.querySelectorAll('input,select,textarea')).filter(item=>!item.disabled);
+    valid=controls.every(item=>item.validity.valid);
+  }
+  if(valid){
+    wrapper.classList.remove('field-invalid');
+    wrapper.querySelectorAll('[aria-invalid="true"]').forEach(item=>item.removeAttribute('aria-invalid'));
+  }
+  if(!root.querySelector('.field-invalid')){notice.textContent='';notice.hidden=true;}
+}
+function validateApplication(form){
+  form.querySelectorAll('.field-invalid').forEach(node=>node.classList.remove('field-invalid'));
+  form.querySelectorAll('[aria-invalid="true"]').forEach(node=>node.removeAttribute('aria-invalid'));
+  const invalid=[];
+  const controls=Array.from(form.querySelectorAll('input,select,textarea')).filter(control=>!control.disabled);
+  for(const control of controls){
+    if(!control.validity.valid){
+      const wrapper=control.closest('.question')||control.closest('label')||control.parentElement;
+      markInvalid(wrapper,control);
+      invalid.push({wrapper,control});
+    }
+  }
+  for(const question of fields.filter(item=>item.required&&item.type==='CHECKBOX')){
+    const wrapper=form.querySelector('[data-id="'+question.id+'"]');
+    if(wrapper&&!wrapper.querySelector('input[type="checkbox"]:checked')){
+      markInvalid(wrapper,wrapper.querySelector('input[type="checkbox"]'));
+      invalid.push({wrapper,control:wrapper.querySelector('input[type="checkbox"]')});
+    }
+  }
+  if(invalid.length){
+    notice.textContent='Please complete all required fields highlighted in red.';notice.hidden=false;
+    const first=invalid[0];
+    first.wrapper?.scrollIntoView({behavior:'smooth',block:'center'});
+    first.control?.focus({preventScroll:true});
+    return false;
+  }
+  notice.textContent='';notice.hidden=true;
+  return true;
+}
+function intake(){
+  fields=JSON.parse(document.getElementById('recruitment-fields').textContent);
+  const groups=[];
+  for(const q of fields) {
+    if(!q.id)groups.push({title:q.title,items:[]});
+    else groups.at(-1).items.push(q);
+  }
+  const blocks=groups.filter(g=>g.items.length).map(g=>'<fieldset><legend>'+esc(g.title)+'</legend><div class="grid">'+sectionLayout(g)+'</div></fieldset>').join('');
+  root.innerHTML=form('submit','<fieldset><legend>Recruitment Transaction '+star+'</legend><div class="grid"><label><span>Select your transaction</span><select name="transaction" required><option value="">Select recruitment transaction</option><option value="NH">New Hire</option><option value="RH">Rehire</option></select></label></div></fieldset>'+instructions+blocks+'<fieldset><legend>Pre-Requirements</legend>'+docs+'</fieldset>','Submit');
+  syncApplication(root.querySelector('form'));
+}
+function applicantGuidance(stage){
+  const messages={
+    'Review':'Your application is under review. Please wait while the recruiter reviews your documents. Once approved, you can select an office visit date and get your queue number.',
+    'Ready to book':'Your application has been approved. Select your office visit date, then select Get QUEUE NUMBER.',
+    'Booked':'Your queue number is ready. On your selected visit date, select “I’m at the office” when you arrive. Then wait for your number to be called.',
+    'Arrived':'You have checked in at the office. Please wait for your number to be called.'
+  };
+  return '<p class="applicant-guidance" role="status">'+esc(messages[stage]||'Please wait for the recruiter to review your application.')+'</p>';
+}
+async function conversation(){
+  const state=await api('read');
+  const number=String(state?.number||'').trim();
+  if(number)return queueConfirmation({...state,number});
+  root.innerHTML='<section class="applicant-arrival"><h2>Application received</h2><p>Your application is saved, but the queue number is not available in the status response yet.</p><p>Please refresh this page. If the number is still missing, contact the recruitment desk and provide your private application link.</p></section>';
+}
+function queueConfirmation(ticket){
+  root.innerHTML='<section class="queue-confirmation" aria-labelledby="queue-ready-heading">'+
+    '<h2 id="queue-ready-heading" tabindex="-1">Your queue number</h2><strong class="queue-code">'+esc(ticket.number)+'</strong>'+
+    '<p class="queue-guidance">'+(ticket.stage==='Arrived'?'You have checked in at the office. Please wait for your queue number to be called.':'Screenshot this queue number. When you visit the office, scan the queuing QR code, enter this queue number, and press Done. Your queue will move to Done Pre-check.')+'</p></section>';
+  root.querySelector('#queue-ready-heading').focus();
+}
+async function render(){
+  if(init.view==='onsite'){
+    root.innerHTML=form('checkInNumber',field('number','Online queue number','text','required placeholder="OLNH-000001"'),'Done');
+    return;
+  }
+  if(confirmedTicket)return queueConfirmation(confirmedTicket);
+  if(token)return conversation();
+  const config=await api('publicConfig')
+  intake()
+  for(const opt of root.querySelectorAll('select[name=transaction] option'))if(opt.value&&!config.transactions.some(x=>x.code===opt.value))opt.remove()
+
+}
+async function run(task){
+  if(running)return;
+  running=true;root.inert=true;notice.textContent='';notice.hidden=true;
+  try{await task();notice.textContent='';notice.hidden=true;document.getElementById('backup').hidden=true;}
+  catch(e){
+    notice.textContent=e.message||String(e);notice.hidden=false;
+    notice.scrollIntoView({block:'center'})
+  }
+  finally{running=false;root.inert=false;}
+}
+root.addEventListener('input',e=>{
+  syncApplication(e.target.form);
+  clearInvalidControl(e.target);
+});
+root.addEventListener('change',e=>{
+  const node=e.target;
+  if(node.type==='file'){
+    const filename=node.closest('.file-picker')?.querySelector('.file-picker-name');
+    if(filename)filename.textContent=node.files.length?Array.from(node.files,file=>file.name).join(', '):'No file chosen';
+  }
+  const other=node.name?.startsWith('q')&&node.form?.elements[node.name+'Other'];
+  if(other){other.hidden=node.value!=='__other';other.required=!other.hidden;}
+  syncApplication(node.form);
+  clearInvalidControl(node);
+});
+root.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.dataset.action==='submit'){
+    syncApplication(e.target);
+    if(!validateApplication(e.target))return;
+  }
+  run(async()=>{
+    const data=new FormData(e.target), action=e.target.dataset.action;
+    if(action==='submit'){
+      const requestToken=sessionStorage.getItem('tiponOnlineDraft'+office)||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+      sessionStorage.setItem('tiponOnlineDraft'+office,requestToken);
+      const answers=Object.fromEntries(fields.filter(q=>q.id).map(q=>{
+        const key='q'+q.id, value=data.get(key);
+        return [q.id,q.type==='CHECKBOX'?data.getAll(key):value==='__other'?data.get(key+'Other'):value];
+      }));
+      const emailQuestion=fields.find(q=>q.title==='Email / Gmail Address');
+      const email=String(answers[emailQuestion?.id]||'').trim();
+      const submitted=await api('submit',{token:requestToken,transaction:data.get('transaction'),email,answers,files:await filesToData(data.getAll('docs'))});
+      token=requestToken;
+      history.replaceState({onlineApplicant:true},'','#'+token);
+      sessionStorage.removeItem('tiponOnlineDraft'+office);
+      if(submitted.number){confirmedTicket={number:submitted.number};queueConfirmation(confirmedTicket);return;}
+    }else if(action==='upload')await api('upload',{files:await filesToData(data.getAll('docs'))});
+    else if(action==='checkInNumber'){
+      const result=await api('checkInNumber',{number:String(data.get('number')||'')});
+      queueConfirmation({number:result.number,stage:'Arrived'});return;
+    }else{
+      await api(action,Object.fromEntries(data));
+    }
+    await render();
+  });
+});
+root.addEventListener('click',e=>{
+  if(e.target.closest('button[data-queue-done]')){confirmedTicket=null;run(render);}
+  if(e.target.closest('button[data-refresh-chat]'))run(render);
+});
+if(init.view==='onsite')document.getElementById('heading').textContent='Office check-in';
+run(render);
+setInterval(()=>{
+  const composer=root.querySelector('form[data-action="sendApplicantMessage"]');
+  const draft=composer?.querySelector('textarea')?.value.trim()||'';
+  const focused=root.contains(document.activeElement);
+  const visitDate=root.querySelector('input[name="appointment"]')?.value||'';
+  if(token&&!confirmedTicket&&!running&&!document.hidden&&!draft&&!focused)run(async()=>{
+    await render();
+    const dateInput=root.querySelector('input[name="appointment"]');
+    if(dateInput&&visitDate)dateInput.value=visitDate;
+  });
+},5000);
+</script>
+</body>
+</html>

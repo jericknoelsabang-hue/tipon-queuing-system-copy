@@ -1,9 +1,17 @@
 const assert=require('node:assert/strict'),crypto=require('node:crypto')
 const createPortal=require('./server.cjs')
-let root={}
+let root={},stored=[]
 const db={async getConnection(){return {
  async query(){return [[{payload:structuredClone(root)}]]},
- async execute(sql,args){if(sql.startsWith('UPDATE'))root=JSON.parse(args[0])},
+ async execute(sql,args){
+  if(sql.startsWith('UPDATE'))root=JSON.parse(args[0])
+  if(sql.startsWith('INSERT INTO queue_private')){
+   const [office,ticket,id,name,mime,body]=args
+   stored=stored.filter(x=>x.office!==office||x.ticket!==ticket||x.id!==id)
+   stored.push({office,ticket,id,name,mime,body})
+  }
+  if(sql.startsWith('SELECT'))return [stored.filter(x=>x.office===args[0]&&x.ticket===args[1]&&(args[2]?x.id===args[2]:x.mime!=='application/json')).map(x=>args[2]?x:{id:x.id,name:x.name})]
+ },
  async beginTransaction(){}, async rollback(){},async commit(){},release(){}
 }}}
 const pw=crypto.randomUUID(),salt=crypto.randomUUID()
@@ -71,11 +79,19 @@ const server=app.listen(0,'127.0.0.1',async()=>{
  assert.notEqual((await scoped('state',{view:'display',office:b.id},admin)).state.queueGuideCue,stop.cue)
  assert.ok((await scoped('playQueueGuide')).queueGuideCue)
  const online={transaction:'NH',firstName:'Test',lastName:'Online',position:'Clerk',token:crypto.randomBytes(32).toString('hex')}
+ online.answers=Object.fromEntries(require('./documents.cjs').fields.filter(f=>f.required).map(f=>[f.id,'Sample']))
+ online.files=[{name:'sample.pdf',data:Buffer.from('%PDF-1.4 sample').toString('base64')}]
  const {number}=await scoped('onlineSubmit',online,'')
  assert.equal(number,'OLNH-000001')
  assert.equal((await scoped('onlineSubmit',online,'')).number,number)
  assert.equal((await scoped('onlineRead',{token:online.token},'')).number,number)
  assert.equal((await scoped('onlineList')).length,1)
+ const id=(await scoped('onlineList'))[0].id
+ const [doc]=await scoped('getDocuments',{id})
+ assert.equal((await scoped('download',{id,file:doc.id})).data,online.files[0].data)
+ await send('/api',{action:'download',id,file:doc.id,office:a.id},'',401)
+ await send('/api',{action:'download',id,file:doc.id,office:b.id},admin,400)
+ console.log('Document upload, viewing and isolation passed')
  await send('/api',{action:'onlineList',office:a.id},'',401)
  await send('/api',{action:'checkInNumber',number,office:b.id},'',400)
  await scoped('checkInNumber',{number},'')
@@ -83,6 +99,8 @@ const server=app.listen(0,'127.0.0.1',async()=>{
  assert.equal((await scoped('onlineList')).length,0)
  assert.equal((await scoped('state')).state.precheckDone.length,1)
  assert.equal((await scoped('call',{window:'1'})).ticket.queueNo,number)
+ const form=await scoped('getTiponForm',{id,window:1})
+ assert.equal(form.answers['First Name'],'Sample')
  await scoped('complete',{window:'1'})
  assert.equal((await daily())[0].applicants,1)
  console.log('Online submission, private list, check-in, completion and TV stop passed')
