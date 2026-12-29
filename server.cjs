@@ -91,8 +91,16 @@ app.post('/logout',async(req,res)=>{
 app.get('/admin-data',async(req,res)=>res.json(await transaction(false,db=>{
  requireAdmin(db,req)
  return {offices:db.offices.map(o=>{
-  const state=run(db.queues[o.id]||{},{action:'state',view:'staff'}).state
-  return {...o,waiting:state.waiting.length,serving:Object.values(state.windows).filter(Boolean).length,completed:state.completed.length}
+  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10)
+  const counts={members:0,applicants:0,membersDone:0,applicantsDone:0}
+  const tickets=db.queues[o.id]?.QUEUE||[]
+  for(const row of tickets){
+   if(row[1]!==today)continue
+   const type=row[4]==='MC'?'members':'applicants'
+   counts[type]++
+   if(row[8]==='COMPLETED')counts[type+'Done']++
+  }
+  return {...o,...counts}
  }),accounts:db.accounts.map(visible),devices:db.devices.filter(x=>x.expires>Date.now()).map(({key,...x})=>({...x,current:key===token(req)}))}
 })))
 app.post('/manage',async(req,res)=>{

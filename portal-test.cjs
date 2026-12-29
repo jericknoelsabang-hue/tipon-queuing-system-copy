@@ -37,6 +37,17 @@ const server=app.listen(0,'127.0.0.1',async()=>{
  assert.equal((await send('/api',{action:'state',office:b.id},admin)).state.waiting.length,0)
  assert.equal((await send('/api',{action:'state',office:a.id},staff)).state.waiting.length,1)
  await send('/api',{action:'call',office:a.id,window:'1'},staff)
+ const daily=async()=> (await send('/admin-data',null,admin)).offices
+ assert.equal((await daily())[0].applicantsDone,0)
+ await send('/api',{action:'complete',office:a.id,window:'1'},staff)
+ for(let n=0;n<2;n++)await send('/api',{action:'register',office:a.id,transaction:'MC',firstName:'Test',lastName:'Member',position:'COE'})
+ await send('/api',{action:'call',office:a.id,window:'4'},staff)
+ await send('/api',{action:'complete',office:a.id,window:'4'},staff)
+ const [one,two]=await daily()
+ assert.deepEqual([one.members,one.applicants,one.membersDone,one.applicantsDone,two.members,two.applicants],[1,1,1,1,0,0])
+ root.portal.queues[a.id].QUEUE[1][1]='2020-01-01'
+ assert.equal((await daily())[0].applicantsDone,0)
+ console.log('Office counts, duplicate handling and day filtering passed')
  const session=(await send('/admin-data',null,admin)).devices.find(x=>!x.current)
  await send('/manage',{action:'revoke',id:session.id},admin)
  await send('/api',{action:'state',office:a.id},staff,401)
