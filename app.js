@@ -2,6 +2,19 @@
    Bundled QRCode.js renders QR without third-party image services. */
 (()=>{'use strict';
 const C=window.TIPON_CONFIG||{}, $=id=>document.getElementById(id);
+const office=window.office;
+$('officeLabel').textContent=office.name+' · '+office.coop+' · '+office.platform;
+$('adminBack').hidden=!office.admin;
+if(!office.admin){
+ const style=document.createElement('style')
+ style.textContent='[data-v="setup"],#setup,#addWin,[data-edit-win],[data-delete-win],#staffListHeader p,#adminBack{display:none!important}'
+ document.head.appendChild(style)
+}
+$('exitOffice').onclick=async()=>{
+ const r=await fetch('/logout',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:'{}'})
+ if(r.ok)location.replace('/')
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const REQUIRED='federation-v14',PRECHECK_TRANSFER_VERSIONS=new Set(['federation-v13','federation-v14']),COMPATIBLE=new Set(['federation-v7','federation-v8','federation-v9','federation-v10','federation-v11','federation-v12','federation-v13','federation-v14']),DEFAULT='Please keep your queue number until called.',DEFAULT_GUIDE='Hello, mga ka-miyembro! Sa mga bagong dating na wala pang queuing number, i-scan ang QR code na nakikita sa screen. Piliin ang inyong service. Para sa Recruitment, ilagay ang First Name, Last Name, Recruitment Transaction at Position. Pagkatapos, pindutin ang Get Queue Number. Para sa Member Concern, ilagay ang First Name, Last Name at Type of Concern, pagkatapos ay pindutin ang Get Queue Number. Kapag may queue number na, please keep your queue number until called.';
 let S={windowCount:0,maxWindowCount:20,windows:{},waiting:[],precheckDone:[],transactions:[],transactionTypes:[],assignments:{},announcement:DEFAULT,queueGuide:DEFAULT_GUIDE,queueGuideCue:'',completed:[],recruiters:{}};
@@ -26,7 +39,7 @@ for(const [stage,prefix,emptyText] of [
 let localTvChannel=null,lastLocalTvSeen=0;
 try{
  if(typeof BroadcastChannel!=='undefined'){
-  localTvChannel=new BroadcastChannel('tipon-tawag-queue-voice');
+  localTvChannel=new BroadcastChannel('tipon-tawag-queue-voice-'+office.id);
   localTvChannel.onmessage=event=>{
    const msg=event.data||{};
    if(msg.type==='tv-present'){lastLocalTvSeen=Date.now();return}
@@ -98,6 +111,7 @@ function staffMessage(t,k='ok'){
 function clearStaffMessage(){const a=$('staffAlert');if(a){a.textContent='';a.className='status staff-alert hide'}}
 
 function view(v){
+  if(!office.admin&&v==='setup')v='display';
   if(!['display','staff','setup'].includes(v))v='display';
   const previous=page;
   page=v;
@@ -123,13 +137,14 @@ function error(e){let t=String(e?.message||e||'Unknown error');
 }
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
 async function jp(action,params={}){
- const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({...params,action}),signal:AbortSignal.timeout(30000)})
- if(!response.ok)throw Error('Queue service unavailable ('+response.status+'). Please refresh.')
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({...params,action,office:office.id}),signal:AbortSignal.timeout(30000)})
+ if(response.status===401){location.replace('/');throw Error('Session expired.')}
+ if(response.status===429)throw Error('Please wait a moment before retrying.')
  return response.json()
 }
 function ready(){if(connectionHealthy&&COMPATIBLE.has(S.version))return true;error(Error('MySQL service is disconnected or outdated. Restore connectivity before changing queues.'));return false}
 function joinURL(){
- const u=new URL('join.html',C.pagesUrl||location.href);
+ const u=new URL('join.html',C.pagesUrl||location.href);u.searchParams.set('office',office.id);
  // Prefer the short, stable public QR URL. Preserve an explicitly changed
  // backend URL only when it differs from the published site configuration.
  // The QR renderer below falls back to Q/M for long URLs that overflow at H.

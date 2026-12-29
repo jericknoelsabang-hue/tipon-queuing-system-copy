@@ -1,0 +1,45 @@
+const assert=require('node:assert/strict'),crypto=require('node:crypto')
+const createPortal=require('./server.cjs')
+let root={}
+const db={async getConnection(){return {
+ async query(){return [[{payload:structuredClone(root)}]]},
+ async execute(sql,args){if(sql.startsWith('UPDATE'))root=JSON.parse(args[0])},
+ async beginTransaction(){}, async rollback(){},async commit(){},release(){}
+}}}
+const pw=crypto.randomUUID(),salt=crypto.randomUUID()
+const app=createPortal(db,{ADMIN_HASH:salt+'.'+crypto.scryptSync(pw,salt,64).toString('hex')})
+const server=app.listen(0,'127.0.0.1',async()=>{
+ try{
+ async function send(path,body,cookie='',status=200){
+  const r=await fetch('http://127.0.0.1:'+server.address().port+path,{method:body?'POST':'GET',headers:{'X-Tawag':'1','Content-Type':'application/json',Cookie:cookie},body:body?JSON.stringify(body):undefined})
+  const data=await r.text()
+  assert.equal(r.status,status,data.slice(0,150))
+  if(path==='/login'&&status===200)return r.headers.get('set-cookie').split(';')[0]
+  return data.startsWith('{')||data.startsWith('[')?JSON.parse(data):data
+ }
+ const admin=await send('/login',{username:'Tipon@dmin2026',password:pw})
+ for(const platform of ['North','South'])await send('/manage',{action:'office',name:'Office',coop:'Test',platform},admin)
+ const [a,b]=await send('/directory')
+ const user={name:'Example',position:'Recruiter',username:'tester',email:'example@example.org',password:pw,coop:a.coop,platform:a.platform,office:a.id}
+ await send('/signup',{...user,office:b.id},'',400)
+ await send('/signup',user)
+ await send('/login',user,'',403)
+ const account=(await send('/admin-data',null,admin)).accounts[0]
+ assert.equal(account.hash,undefined)
+ await send('/manage',{action:'status',id:account.id,status:'Active'},admin)
+ const staff=await send('/login',user)
+ assert.ok((await send('/',null,staff)).includes(a.id))
+ await send('/admin-data',null,staff,403)
+ await send('/manage',{action:'office'},staff,403)
+ await send('/api',{action:'addWindow',office:a.id},staff,403)
+ await send('/api',{action:'state',office:b.id},staff,401)
+ await send('/api',{action:'register',office:a.id,transaction:'NH',firstName:'Test',lastName:'Applicant',position:'Clerk'})
+ assert.equal((await send('/api',{action:'state',office:b.id},admin)).state.waiting.length,0)
+ assert.equal((await send('/api',{action:'state',office:a.id},staff)).state.waiting.length,1)
+ await send('/api',{action:'call',office:a.id,window:'1'},staff)
+ const session=(await send('/admin-data',null,admin)).devices.find(x=>!x.current)
+ await send('/manage',{action:'revoke',id:session.id},admin)
+ await send('/api',{action:'state',office:a.id},staff,401)
+ console.log('Portal approval, office isolation, staff call and session revocation passed')
+ }catch(e){console.error(e);process.exitCode=1}finally{server.close()}
+})

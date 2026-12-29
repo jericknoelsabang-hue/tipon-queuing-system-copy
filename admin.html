@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin · TIPON TAWAG</title><link rel="stylesheet" href="/portal.css">
+<body><header><div class="wrap"><div class="row"><div class="brand"><img src="/assets/tipon-logo-hd.webp" alt="tipón"><b>TAWAG<i>.</i></b><small>ADMIN</small></div><button id="logout">Sign out</button></div>
+<nav><button data-tab="0">Dashboard</button><button data-tab="1">Office</button><button data-tab="2">Accounts &amp; Devices</button></nav></div></header>
+<main><div class="row"><h1 id="heading">Dashboard</h1><button id="refresh">Refresh</button></div><div id="notice" role="status"></div>
+<section id="dash"></section>
+<section hidden id="offices"><article><h2>Add office</h2><p>Users will select these details when they register.</p><form id="add" class="office">
+<label>Cooperative<input name="coop" required maxlength="100" list="coops"></label>
+<label>Business platform<input name="platform" required maxlength="100" list="platforms"></label>
+<label>Office name<input name="name" required maxlength="100"></label>
+<button class="primary">Add office</button></form><datalist id="coops"></datalist><datalist id="platforms"></datalist></article><div id="branches"></div></section>
+<section hidden id="people"></section></main>
+<script>
+const $=id=>document.getElementById(id),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const tabs=[...document.querySelectorAll('[data-tab]')]
+function select(i){tabs.forEach((b,n)=>{b.classList.toggle('active',n===i);document.querySelectorAll('main section')[n].hidden=n!==i});$('heading').textContent=tabs[i].textContent;sessionStorage.adminTab=i}
+tabs.forEach((b,i)=>b.onclick=()=>{select(i);load()})
+select(Number(sessionStorage.adminTab)||0)
+function notify(text,ok=false){$('notice').className=ok?'ok':'';$('notice').textContent=text}
+async function request(url,data){
+ const r=await fetch(url,data?{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify(data)}:{})
+ if(r.status===403){location.replace('/');throw Error('Please sign in.')}
+ const x=await r.json();if(!r.ok)throw Error(x.error);return x
+}
+const pill=x=>'<span class="pill '+x+'">'+x+'</span>'
+function table(title,headers,rows,empty){
+ return '<article><h2>'+title+'</h2>'+(rows.length?'<div class="table"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>'+empty+'</p>')+'</article>'
+}
+const action=(id,label,kind,style='')=>'<button class="'+style+'" data-kind="'+kind+'" data-id="'+id+'">'+label+'</button>'
+const office=o=>'<b>'+esc(o.name)+'</b><small>'+esc(o.coop)+' · '+esc(o.platform)+'</small>'
+async function load(){
+ try{
+ const {offices,accounts,devices}=await request('/admin-data')
+ const pending=accounts.filter(x=>x.status==='Pending').length
+ $('dash').innerHTML='<div class="grid stats">'+[['Active offices',offices.filter(x=>x.active).length],['Pending approvals',pending],['Active users',accounts.filter(x=>x.status==='Active').length],['Signed-in devices',devices.length]].map(([label,n])=>'<article>'+label+'<strong>'+n+'</strong></article>').join('')+'</div>'+table('Today’s queue',['Office','Waiting','Serving','Completed'],offices.filter(x=>x.active).map(o=>[office(o),o.waiting,o.serving,o.completed]),'Add an office in the Office tab to start receiving registrations.')
+ $('branches').innerHTML=table('Office directory',['Office','Cooperative','Business platform','Status','Actions'],offices.map(o=>[esc(o.name),esc(o.coop),esc(o.platform),pill(o.active?'Active':'Disabled'),(o.active?'<a class="link" href="/?office='+o.id+'&view=setup">Setup</a><a class="link" target="_blank" href="/join.html?office='+o.id+'">Client page</a>':'')+action(o.id,o.active?'Disable':'Enable',o.active?'disableOffice':'enableOffice')]),'No offices yet.')
+ for(const [id,key] of [['coops','coop'],['platforms','platform']])$(id).innerHTML=[...new Set(offices.map(o=>o[key]))].map(x=>'<option value="'+esc(x)+'"></option>').join('')
+ $('people').innerHTML=table('User accounts',['Member','Username','Office','Status','Action'],accounts.sort((a,b)=>Number(b.status==='Pending')-Number(a.status==='Pending')).map(u=>['<b>'+esc(u.name)+'</b><small>'+esc(u.position)+' · '+esc(u.email)+'</small>',esc(u.username),office(offices.find(o=>o.id===u.office)),pill(u.status),(u.status!=='Active'?action(u.id,u.status==='Pending'?'Approve':'Enable','approve','primary'):'')+(u.status!=='Disabled'?action(u.id,u.status==='Pending'?'Decline':'Disable','disable','warn'):'')]),'No user registrations yet.')+table('Signed-in devices',['Account','Browser / device','Session expires','Action'],devices.map(d=>[esc(accounts.find(u=>u.id===d.account)?.username||'Admin'),esc(d.agent),new Date(d.expires).toLocaleString('en-PH',{timeZone:'Asia/Manila'}),d.current?'This device':action(d.id,'Sign out','revoke','warn')]),'No active sessions.')
+ }catch(e){notify(e.message)}
+}
+async function manage(body,message,btn){
+ btn.disabled=true
+ try{await request('/manage',body);notify(message,true);if(body.action==='office')$('add').reset();await load()}catch(e){notify(e.message)}finally{btn.disabled=false}
+}
+$('add').onsubmit=e=>{e.preventDefault();manage({action:'office',...Object.fromEntries(new FormData(e.target))},'Office added.',e.submitter)}
+document.onclick=e=>{
+ const {id,kind}=e.target.dataset;if(!kind)return
+ const data=kind==='revoke'?{action:'revoke'}:kind.endsWith('Office')?{action:'toggle',active:kind==='enableOffice'}:{action:'status',status:kind==='approve'?'Active':'Disabled'}
+ manage({...data,id},'Changes saved.',e.target)
+}
+$('logout').onclick=async()=>{await request('/logout',{});location.replace('/')}
+$('refresh').onclick=()=>{notify('');load()}
+load()
+setInterval(()=>{if(!document.hidden&&!$('dash').hidden)load()},20000)
+</script></body></html>

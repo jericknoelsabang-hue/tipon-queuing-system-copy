@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=18.3">
-<script defer src="config.js?v=queue-database-20261127"></script><script defer src="vendor/qrcodejs/qrcode.min.js"></script><script defer src="queue-display.js?v=1.2"></script><script defer src="app.js?v=online-checkin-20261203"></script>
+<!--office--><script defer src="config.js?v=queue-database-20261127"></script><script defer src="vendor/qrcodejs/qrcode.min.js"></script><script defer src="queue-display.js?v=1.2"></script><script defer src="app.js?v=online-checkin-20261203"></script>
 
 
 <style>
@@ -63,9 +63,9 @@
   <nav class="nav nav-main" aria-label="Application navigation">
     <button data-v="display" class="on" type="button">TV Display</button>
     <button data-v="staff" type="button">Staff Console</button>
-    <button data-v="setup" type="button">Setup</button>
+    <strong id="officeLabel"></strong><button data-v="setup" type="button">Setup</button>
     <button id="fullscreen" class="btn primary" type="button" aria-pressed="false">⛶ Full Screen</button>
-  </nav>
+  <a id="adminBack" href="/" hidden>Admin</a><button id="exitOffice" type="button">Sign out</button></nav>
   <section id="display">
     <div class="tv-full-head">
       <div class="fullscreen-brand"><img src="assets/tipon-logo-hd.webp" alt="tipón Federation logo">

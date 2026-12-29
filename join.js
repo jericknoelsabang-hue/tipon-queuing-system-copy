@@ -14,8 +14,8 @@ function updateSubmitAvailability(){
  $('submit').disabled=!ready;
 }
 async function jp(action,params={}){
- const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({...params,action}),signal:AbortSignal.timeout(30000)})
- if(!response.ok)throw Error('Queue service unavailable ('+response.status+'). Please refresh.')
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify({...params,action,office:new URLSearchParams(location.search).get('office')}),signal:AbortSignal.timeout(30000)})
+ if(response.status===429)throw Error('Please wait a moment before retrying.')
  return response.json()
 }
 function choose(next){

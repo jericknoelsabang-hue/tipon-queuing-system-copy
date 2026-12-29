@@ -1,85 +1,189 @@
 const mysql=require('mysql2/promise'),express=require('express'),{rateLimit}=require('express-rate-limit')
-const run=require('./engine.cjs'),env=process.env,app=express()
-const options={host:'mysql-3c25906e-tipon-ec74.l.aivencloud.com',port:28688,database:'tipon_tawag',
- ssl:{ca:Buffer.from(env.DB_CA,'base64').toString(),rejectUnauthorized:true,verifyIdentity:true}}
-const pool=mysql.createPool({...options,user:'tawag_runtime',password:env.DB_PASSWORD,connectionLimit:5})
-async function initialize(){
- if(!env.STAFF_PASSWORD||!env.DB_PASSWORD)throw Error('Missing settings')
- await execute({action:'health'})
- const test=await pool.getConnection()
- try{
-  await test.beginTransaction()
-  // Exercise the real SQL path inside a transaction. Never issue a public test number.
-  await test.query('SELECT payload FROM queue_live WHERE id=1 FOR UPDATE')
-  const db={}
-  const testTicket=run(db,{action:'register',firstName:'Startup',lastName:'Check',transaction:'NH',position:'Test'})
-  if(!testTicket.ok)throw Error('Registration failed')
-  await persist(test,db)
-  const [[saved]]=await test.query('SELECT payload FROM queue_live WHERE id=1')
-  for(const action of ['call','recall','complete']){
-   if(!run(saved.payload,{action,window:1}).ok)throw Error(action)
-   await persist(test,saved.payload)
-  }
-  await test.rollback()
-  console.log('Runtime write check passed and rolled back')
- }catch(e){await test.rollback();throw e}finally{test.release()}
+const run=require('./engine.cjs'),env=process.env
+function createPortal(pool,env){
+const app=express()
+const crypto=require('node:crypto'), scrypt=require('node:util').promisify(crypto.scrypt)
+const admin='Tipon@dmin2026',uuid=()=>crypto.randomUUID(),ttl=12*3600000
+function check(test,message='Access denied',status=400){
+ if(!test)throw Object.assign(new Error(message),{publicStatus:status})
 }
-async function persist(conn,data){
-   for(const event of data.QUEUE_HISTORY.splice(1)){
-    await conn.execute('INSERT INTO queue_events VALUES(?,?,?,?)',[event[0],event[1],event[2],JSON.stringify(event)])
-   }
-   await conn.execute('UPDATE queue_live SET payload=? WHERE id=1',[JSON.stringify(data)])
+async function passwordHash(password,salt=crypto.randomBytes(16).toString('hex')){
+ return salt+'.'+(await scrypt(password,salt,64)).toString('hex')
 }
-async function execute(params){
+async function transaction(write,fn){
  const conn=await pool.getConnection()
  try{
-  const read=['state','health','publicConfig'].includes(params.action)
   await conn.beginTransaction()
-  const [[row]]=await conn.query('SELECT payload FROM queue_live WHERE id=1'+(read?'':' FOR UPDATE'))
-  const data=row.payload
-  const result=run(data,params)
-  if(result.ok&&!read){
-   await persist(conn,data)
-  }
+  const [[row]]=await conn.query('SELECT payload FROM queue_live WHERE id=1'+(write?' FOR UPDATE':''))
+  const root=row.payload
+  const state=root.portal??={offices:[],accounts:[],queues:{},devices:[]}
+  if(write)state.devices=state.devices.filter(x=>x.expires>Date.now())
+  const result=await fn(state,conn,root)
+  if(write)await conn.execute('UPDATE queue_live SET payload=? WHERE id=1',[JSON.stringify(root)])
   await conn.commit()
   return result
  }catch(e){await conn.rollback();throw e}finally{conn.release()}
 }
+const token=req=>crypto.createHash('sha256').update(req.headers.cookie?.match(/(?:^|; *)__Host-tawag=([a-f0-9-]+)/)?.[1]||'').digest('hex')
+function identity(db,req){
+ const session=db.devices.find(x=>x.key===token(req)&&x.expires>Date.now())
+ if(!session)return null
+ if(session.account==='admin')return {admin:true,name:admin}
+ const user=db.accounts.find(x=>x.id===session.account&&x.status==='Active')
+ const office=db.offices.find(x=>x.id===user?.office&&x.active)
+ return office?{name:user.name,office,admin:false}:null
+}
+function requireAdmin(db,req){check(identity(db,req)?.admin,'Administrator login required',403)}
+function field(body,key,max=100){
+ const v=body[key]
+ check(typeof v==='string'&&v.trim()&&v.length<=max&&!/[\x00-\x1f<>]/.test(v),'Please check '+key)
+ return v.trim()
+}
+const lookup=(db,name)=>db.accounts.find(x=>x.username.toLowerCase()===name.toLowerCase())
+const visible=({hash,...account})=>account
 app.set('trust proxy',1)
 app.use((req,res,next)=>{
  res.set({'Cache-Control':'no-store','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
+ if(req.method==='POST'&&(!req.is('application/json')||req.get('X-Tawag')!=='1'))return res.sendStatus(403)
  next()
+},express.json({limit:'16kb'}))
+const authLimit=rateLimit({windowMs:60000,limit:20})
+app.get('/directory',async(req,res)=>res.json(await transaction(false,db=>db.offices.filter(o=>o.active))))
+app.post('/signup',authLimit,async(req,res)=>{
+ const b=req.body, username=field(b,'username',60),name=field(b,'name'),position=field(b,'position'),email=field(b,'email',200)
+ check(/^[a-z0-9_.@-]{3,60}$/i.test(username),'Use at least 3 letters, numbers or . _ @ - for your username.')
+ check(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email),'Invalid email')
+ check(typeof b.password==='string'&&b.password.length>=8&&b.password.length<=128,'Use 8–128 characters for your password.')
+ const hash=await passwordHash(b.password)
+ await transaction(true,db=>{
+  const office=db.offices.find(o=>o.active&&o.id===b.office&&o.coop===b.coop&&o.platform===b.platform)
+  check(office,'Select an active office matching your cooperative and business platform.')
+  check(username.toLowerCase()!==admin.toLowerCase()&&!lookup(db,username)&&!db.accounts.some(x=>x.email.toLowerCase()===email.toLowerCase()),'Username or email already registered.')
+  db.accounts.push({id:uuid(),username,hash,name,position,email,office:office.id,status:'Pending',created:Date.now()})
+ })
+ res.json({ok:true})
 })
-const sessions=new Map()
-app.post('/login',rateLimit({windowMs:60000,limit:10}),express.urlencoded({extended:false,limit:'2kb'}),(req,res)=>{
- if(req.body.password!==env.STAFF_PASSWORD)return res.status(401).send('Incorrect password. <a href="/">Try again</a>')
- const id=require('node:crypto').randomUUID()
- const ttl=12*3600000
- sessions.set(id,Date.now()+ttl)
- setTimeout(()=>sessions.delete(id),ttl).unref()
+app.post('/login',authLimit,async(req,res)=>{
+ const name=field(req.body,'username',60),password=req.body.password
+ check(typeof password==='string'&&password.length<=128,'Enter your password.')
+ const user=name.toLowerCase()===admin.toLowerCase()?{id:'admin',hash:env.ADMIN_HASH}:await transaction(false,db=>lookup(db,name))
+ const hash=user?.hash||env.ADMIN_HASH
+ const attempt=await passwordHash(password,hash.split('.')[0])
+ check(user&&attempt.length===hash.length&&crypto.timingSafeEqual(Buffer.from(attempt),Buffer.from(hash)),'Incorrect username or password.',401)
+ const id=uuid(),key=crypto.createHash('sha256').update(id).digest('hex')
+ await transaction(true,db=>{
+  if(user.id!=='admin'){
+   const current=db.accounts.find(x=>x.id===user.id)
+   check(current?.status==='Active',current?.status==='Pending'?'Waiting for admin approval.':'Account disabled. Contact your admin.',403)
+   check(db.offices.some(o=>o.id===current.office&&o.active),'Office disabled. Contact your admin.',403)
+  }
+  db.devices=db.devices.filter(d=>d.key!==token(req))
+  db.devices.push({id:uuid(),account:user.id,key,agent:(req.get('user-agent')||'Browser').slice(0,220),expires:Date.now()+ttl})
+ })
  res.cookie('__Host-tawag',id,{secure:true,httpOnly:true,sameSite:'strict',maxAge:ttl,path:'/'})
- res.redirect(303,'/')
+ res.json({ok:true})
 })
-function staff(req,res,next){
- const id=req.headers.cookie?.match(/(?:^|; *)__Host-tawag=([a-f0-9-]+)/)?.[1]
- if(sessions.get(id)>Date.now())return next()
- if(req.method==='GET')return res.sendFile(__dirname+'/login.html')
- res.sendStatus(401)
-}
+app.post('/logout',async(req,res)=>{
+ await transaction(true,db=>{db.devices=db.devices.filter(x=>x.key!==token(req))})
+ res.clearCookie('__Host-tawag',{path:'/',secure:true})
+ res.json({ok:true})
+})
+app.get('/admin-data',async(req,res)=>res.json(await transaction(false,db=>{
+ requireAdmin(db,req)
+ return {offices:db.offices.map(o=>{
+  const state=run(db.queues[o.id]||{},{action:'state',view:'staff'}).state
+  return {...o,waiting:state.waiting.length,serving:Object.values(state.windows).filter(Boolean).length,completed:state.completed.length}
+ }),accounts:db.accounts.map(visible),devices:db.devices.filter(x=>x.expires>Date.now()).map(({key,...x})=>({...x,current:key===token(req)}))}
+})))
+app.post('/manage',async(req,res)=>{
+ const b=req.body
+ await transaction(true,db=>{
+  requireAdmin(db,req)
+  if(b.action==='office'){
+   const coop=field(b,'coop'),platform=field(b,'platform'),name=field(b,'name')
+   const same=(x,y)=>x.toLowerCase()===y.toLowerCase()
+   check(!db.offices.some(o=>same(o.coop,coop)&&same(o.platform,platform)&&same(o.name,name)),'This office already exists.')
+   const id=uuid()
+   db.offices.push({id,coop,platform,name,active:true})
+   db.queues[id]={}
+  }else if(b.action==='toggle'){
+   const o=db.offices.find(o=>o.id===b.id)
+   check(o&&typeof b.active==='boolean')
+   o.active=b.active
+   if(!o.active)db.devices=db.devices.filter(d=>!db.accounts.some(x=>x.office===o.id&&x.id===d.account))
+  }else if(b.action==='status'){
+   const user=db.accounts.find(x=>x.id===b.id)
+   check(user&&['Active','Disabled'].includes(b.status))
+   user.status=b.status
+   if(b.status!=='Active')db.devices=db.devices.filter(x=>x.account!==user.id)
+  }else if(b.action==='revoke'){
+   db.devices=db.devices.filter(x=>x.id!==b.id||x.key===token(req))
+  }else check(false)
+ })
+ res.json({ok:true})
+})
 const limit=rateLimit({windowMs:60000,limit:300})
-app.post('/api',express.json({limit:'16kb'}),(req,res,next)=>{
- if(req.get('X-Tawag')!=='1'||!req.is('application/json')||typeof req.body?.action!=='string'||req.body.bridge||req.body.online)return res.sendStatus(400)
- if(['register','publicConfig'].includes(req.body.action))return limit(req,res,next)
- staff(req,res,next)
-},async(req,res)=>{
- const params=Object.fromEntries(Object.entries(req.body).map(([k,v])=>[k,String(v??'')]))
- res.json(await execute(params))
+app.post('/api',limit,async(req,res)=>{
+ const p=Object.fromEntries(Object.entries(req.body).map(([k,v])=>[k,String(v??'')]))
+ check(p.action&&!p.bridge&&!p.online)
+ const read=['state','health','publicConfig'].includes(p.action)
+ const result=await transaction(!read,async(db,conn)=>{
+  const publicCall=['register','publicConfig'].includes(p.action)
+  const who=identity(db,req)
+  const office=publicCall||who?.admin?db.offices.find(o=>o.active&&o.id===p.office):who?.office
+  check(office,publicCall?'Scan your office QR code.':'Please sign in again.',publicCall?400:401)
+  if(!publicCall){
+   check(office.id===p.office,'Office changed. Sign in again.',401)
+   if(!who.admin)check(['health','state','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide'].includes(p.action),'Admin access required.',403)
+   if(!who.admin&&p.action==='state')p.view=p.view==='display'?'display':'staff'
+  }
+  const data=db.queues[office.id]
+  const answer=run(data,p)
+  if(!read){
+   check(answer.ok,answer.error||'Queue action failed.')
+   for(const event of data.QUEUE_HISTORY.splice(1)){
+    await conn.execute('INSERT INTO queue_events VALUES(?,?,?,?)',[event[0],event[1],event[2],JSON.stringify({office:office.id,event})])
+   }
+  }
+  return answer
+ })
+ res.json(result)
 })
-app.get('/healthz',async(req,res)=>res.json({ok:(await execute({action:'health'})).ok}))
-app.get(['/','/index.html'],staff,(req,res)=>res.sendFile(__dirname+'/index.html'))
-for(const file of ['join.html','join.js','config.js','app.js','styles.css','queue-display.js','applicant-documents.js','address-localities.json','postal-directory.json','online-chat.css']){
+app.get('/join.html',async(req,res,next)=>{
+ const office=await transaction(false,db=>db.offices.find(x=>x.id===req.query.office&&x.active))
+ if(!office)return res.status(404).send('<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/portal.css"><main><h1>Scan your office QR code</h1><p>Get the current QR code from the TV display or ask your reception staff for assistance.</p></main>')
+ const html=require('fs').readFileSync(__dirname+'/join.html','utf8')
+ const label=[office.name,office.coop,office.platform].join(' · ').replaceAll('&','&amp;').replaceAll('<','&lt;')
+ res.type('html').send(html.replace('Bawat tawag, may malasakit.</div>',()=>label+'</div>'))
+})
+app.get('/healthz',async(req,res)=>res.json({ok:await transaction(false,()=>true)}))
+app.get(['/','/index.html'],async(req,res)=>{
+ const who=await transaction(false,db=>identity(db,req))
+ if(!who)return res.sendFile(__dirname+'/login.html')
+ if(who.admin){
+  who.office=await transaction(false,db=>db.offices.find(o=>o.id===req.query.office&&o.active))
+  if(!who.office)return res.sendFile(__dirname+'/admin.html')
+  who.office.admin=true
+ }
+ const html=require('fs').readFileSync(__dirname+'/index.html','utf8')
+ res.type('html').send(html.replace('<!--office-->',()=>'<script>window.office='+JSON.stringify(who.office).replaceAll('<','\\u003c')+'</script>'))
+})
+for(const file of ['portal.css','join.js','config.js','app.js','styles.css','queue-display.js','applicant-documents.js','address-localities.json','postal-directory.json','online-chat.css']){
  app.get('/'+file,(req,res)=>res.sendFile(__dirname+'/'+file))
 }
 for(const dir of ['assets','vendor'])app.use('/'+dir,express.static(__dirname+'/'+dir))
-app.use((err,req,res,next)=>{console.error(err.code||err.name);res.status(500).json({ok:false,error:'Queue request failed. Please refresh.'})})
-initialize().then(()=>app.listen(env.PORT||3000,()=>console.log('MySQL ready'))).catch(e=>{console.error(e.code||e.name,e.errno);process.exit(1)})
+app.use((err,req,res,next)=>{
+ if(!err.publicStatus)console.error(err.code||err.name)
+ res.status(err.publicStatus||500).json({ok:false,error:err.publicStatus?err.message:'Service unavailable. Please retry.'})
+})
+return app
+}
+module.exports=createPortal
+if(require.main===module){
+const options={host:'mysql-3c25906e-tipon-ec74.l.aivencloud.com',port:28688,database:'tipon_tawag',
+ ssl:{ca:Buffer.from(env.DB_CA,'base64').toString(),rejectUnauthorized:true,verifyIdentity:true}}
+const pool=mysql.createPool({...options,user:'tawag_runtime',password:env.DB_PASSWORD,connectionLimit:5})
+const app=createPortal(pool,env)
+if(!env.ADMIN_HASH||!env.DB_PASSWORD)throw Error('Missing credentials')
+pool.query("SELECT id FROM queue_live WHERE id=1").then(()=>app.listen(env.PORT||3000,()=>console.log('Office portal ready'))).catch(e=>{console.error(e.code);process.exit(1)})
+}

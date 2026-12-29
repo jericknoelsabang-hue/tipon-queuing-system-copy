@@ -1,4 +1,59 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Staff sign in · TIPON TAWAG</title>
-<style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#edf5f7;color:#123652;font:16px system-ui}form{background:white;padding:36px;border-radius:22px;width:min(92%,410px);box-shadow:0 16px 54px #04394d14}img{max-width:115px}h1{margin:22px 0 8px;font-size:26px}p{margin:0 0 24px;color:#526578}input,button{font:inherit;width:100%;border:1px solid #acbfca;border-radius:9px;padding:13px;margin:7px 0 18px}button{border:none;color:white;background:#075477;font-weight:700;cursor:pointer}a{color:#075477}</style>
-<form method="post" action="/login"><img src="/assets/tipon-logo-hd.webp" alt="tipón"><h1>TAWAG staff sign in</h1><p>TV display, staff console and setup</p><label>Staff password<input type="password" name="password" autocomplete="current-password" required></label><button>Sign in</button><a href="/join.html">Get a queue number</a></form></html>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · TIPON TAWAG</title><link rel="stylesheet" href="/portal.css">
+<body class="login"><section class="panel" id="card">
+<div class="brand"><img src="/assets/tipon-logo-hd.webp" alt="tipón"><b>TAWAG<i>.</i></b></div>
+<h1 id="title">Sign in</h1><p id="intro">Use your admin or approved user account.</p>
+<div id="notice" role="status"></div>
+<form id="access" method="post">
+<label>Username<input name="username" required autocomplete="username" maxlength="60"></label>
+<label>Password<input type="password" name="password" required autocomplete="current-password" maxlength="128"></label>
+<button class="primary">Sign in</button></form>
+<form id="signup" class="pair" method="post" hidden>
+<label>Username<input name="username" required autocomplete="username" minlength="3" maxlength="60"></label>
+<label>Password<input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></label>
+<label>Full name<input name="name" required autocomplete="name" maxlength="100"></label>
+<label>Position<input name="position" required maxlength="100"></label>
+<label class="wide">Email<input type="email" name="email" required autocomplete="email"></label>
+<label>Cooperative<select required name="coop"></select></label>
+<label>Business platform<select required name="platform"></select></label>
+<label class="wide">Office<select required name="office"></select></label>
+<button class="primary wide">Submit for approval</button></form>
+<button id="switcher" class="switch">Register as a user</button>
+</section>
+<script>
+const $=id=>document.getElementById(id),f=$('signup'),fields=f.elements
+let offices=[]
+function notice(message,ok=false){$('notice').textContent=message;$('notice').className=ok?'ok':''}
+function options(key,items){
+ const s=fields[key];s.replaceChildren(new Option('Select '+({coop:'cooperative',platform:'business platform',office:'office'})[key],''))
+ for(const [value,label] of items)s.add(new Option(label,value))
+ s.disabled=!items.length
+}
+const matching=()=>offices.filter(o=>o.coop===fields.coop.value)
+fields.platform.onchange=()=>options('office',matching().filter(o=>o.platform===fields.platform.value).map(o=>[o.id,o.name]))
+fields.coop.onchange=()=>{options('platform',[...new Set(matching().map(o=>o.platform))].map(x=>[x,x]));fields.platform.onchange()}
+async function show(reg){
+ notice('');$('access').hidden=reg;f.hidden=!reg;$('card').classList.toggle('register',reg)
+ $('title').textContent=reg?'Create a user account':'Sign in'
+ $('intro').textContent=reg?'Choose your assigned office. An admin will review your request.':'Use your admin or approved user account.'
+ $('switcher').textContent=reg?'Back to sign in':'Register as a user'
+ if(reg){
+  f.querySelector('button').disabled=true
+  try{offices=await (await fetch('/directory')).json();options('coop',[...new Set(offices.map(o=>o.coop))].map(x=>[x,x]));fields.coop.onchange()
+  if(!offices.length)notice('No offices are available yet. Ask your admin to add an office first.')
+  else f.querySelector('button').disabled=false
+  }catch{notice('Could not load offices. Please retry.')}
+ }
+}
+$('switcher').onclick=()=>show(f.hidden)
+for(const form of document.forms)form.onsubmit=async e=>{
+ e.preventDefault();const btn=form.querySelector('button');btn.disabled=true;notice('')
+ try{
+ const response=await fetch(form===f?'/signup':'/login',{method:'POST',headers:{'Content-Type':'application/json','X-Tawag':'1'},body:JSON.stringify(Object.fromEntries(new FormData(form)))})
+ if(response.status===429)throw Error('Too many attempts. Please wait one minute.')
+ const result=await response.json()
+ if(!result.ok)throw Error(result.error)
+ if(form===f){$('access').elements.username.value=fields.username.value;f.reset();await show(false);notice('Registration submitted. Please wait for admin approval.',true)}
+ else{sessionStorage.removeItem('tqLastView');location.replace('/')}
+ }catch(err){notice(err.message)}finally{btn.disabled=false}
+}
+</script></body></html>
