@@ -12,9 +12,9 @@ function clearPreview(){preview.replaceChildren();if(previewUrl)URL.revokeObject
 function renderFiles(files){
  list.innerHTML=files.length?'<div class="table-wrap"><table><thead><tr><th>Document</th><th>Actions</th></tr></thead><tbody>'+files.map(file=>'<tr><td>'+escape(file.name)+'</td><td><div class="buttons"><button type="button" class="btn sm ghost" data-document-view="'+escape(file.id)+'">View</button><button type="button" class="btn sm ghost" data-document-download="'+escape(file.id)+'">Download</button></div></td></tr>').join('')+'</tbody></table></div>':'<p>No documents uploaded yet.</p>';
 }
-window.openApplicantDocuments=async(id,upload=false)=>{
- const request=++revision;currentId=id;busy=false;clearPreview();form.reset();form.hidden=!upload;list.replaceChildren();status.textContent='Loading documents…';
- dialog.querySelector('h2').textContent=upload?'Applicant documents':'Uploaded requirements';
+window.openApplicantDocuments=async(id,upload=false,queue='')=>{
+ const request=++revision;currentId=id;busy=false;clearPreview();form.reset();form.querySelector('button').disabled=false;form.hidden=!upload;list.replaceChildren();status.textContent='Loading documents…';
+ dialog.querySelector('h2').textContent=upload?'Upload PDF / JPG · '+queue:'Uploaded requirements';
  if(!dialog.open)dialog.showModal();
  try{const files=await window.onlineRequest('getDocuments',{id});if(request!==revision)return;renderFiles(files);status.textContent='';}
  catch(error){if(request===revision)status.textContent=error.message||'Unable to load documents.';}

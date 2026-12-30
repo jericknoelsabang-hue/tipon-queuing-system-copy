@@ -36,3 +36,19 @@ body{background:#f3f7fb;font-family:Inter,"Segoe UI",system-ui,sans-serif}
 #staffWins [data-edit-win]:hover{background:#dceefb}
 #staffListHeader .buttons{flex-shrink:0}
 @media(max-width:760px){#staffListHeader{flex-direction:column;align-items:stretch;gap:12px}#staffListHeader .buttons{justify-content:space-between}}
+
+#staffWins .staff-window-actions{gap:6px;flex-wrap:wrap}
+#staffWins [data-delete-win]{color:#a92539;background:#fff4f5;border:1px solid #f3cdd4;box-shadow:none}
+#staffWins [data-delete-win]:hover:enabled{color:white;background:#af2039}
+#staffWins [data-delete-win]:disabled{opacity:.5;cursor:not-allowed}
+#queueOnlineCard table{min-width:640px;width:100%}
+#queueOnlineCard :is(th,td){padding:14px 10px;white-space:normal}
+#queueOnlineCard #onlineStaffStatus{margin:12px 0;font-size:13px}
+#queueCompletedCard table{min-width:1240px;border-collapse:separate;border-spacing:0}
+#queueCompletedCard tr>:last-child:not(.empty){position:sticky;right:0;background:#f4f9fd;box-shadow:-3px 0 6px #1434560c;text-align:center;white-space:nowrap}
+#queueCompletedCard thead th:last-child{background:#e6f2fb}
+#queueCompletedCard [data-doc-upload]{white-space:nowrap;font-size:13px;padding:10px 13px}
+#queueCompletedCard .empty,#queueOnlineCard .empty{text-align:center;padding:26px 12px;color:#527087}
+#applicantDocuments::backdrop{background:#06274788}
+#applicantDocuments form:not([hidden]){margin-top:18px;padding:18px;background:#f2f8fc;border:1px dashed #a8c9de;border-radius:14px}
+#applicantDocuments input[type=file]{width:100%;background:white;padding:12px}

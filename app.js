@@ -14,7 +14,7 @@ $('officeLabel').textContent=office.name+' · '+office.coop+' · '+office.platfo
 $('adminBack').hidden=!office.admin;
 if(!office.admin){
  const style=document.createElement('style')
- style.textContent='#staff [data-delete-win].btn,#adminBack{display:none!important}'
+ style.textContent='#adminBack{display:none!important}'
  document.head.appendChild(style)
 }
 $('exitOffice').onclick=async()=>{
@@ -314,7 +314,6 @@ function onlineQueueCard(){
   card.classList.toggle('hide',page!=='staff');
   const onlineUrl=new URL('/online.html',location.origin)
   onlineUrl.searchParams.set('office',office.id)
-  $('openOnline').href=onlineUrl.href
   $('onlineGetQueueSetup').onclick=()=>window.open(onlineUrl.href,'_blank','noopener')
   renderOnlineQueueRows();
   if(page==='staff'&&!onlineQueueLoading&&Date.now()-onlineQueueLastLoaded>4500)void refreshOnlineQueue();
@@ -340,13 +339,14 @@ function staff(){
   staffSignature=signature;
   if(!isOpen){
     const windows=S.windows||{},recruiters=S.recruiters||{};
-    const canDeleteWindow=i=>!Object.entries(windows).some(([number,ticket])=>Boolean(ticket)&&Number(number)>=i);
+    const onlyPrecheck=Array.from({length:n},(_,i)=>i+1).filter(isPrecheckingWindow);
+    const canDeleteWindow=i=>!(onlyPrecheck.length===1&&onlyPrecheck[0]===i)&&!Object.entries(windows).some(([number,ticket])=>Boolean(ticket)&&Number(number)>=i);
     const rows=Array.from({length:n},(_,idx)=>{
       const i=idx+1,t=windows[String(i)]||null,assigned=assignmentLabel(S.assignments?.[String(i)]||'ALL'),recruiter=recruiters[String(i)]||'—',canDelete=canDeleteWindow(i);
       return '<tr class="'+(isPrecheckingWindow(i)?'precheck-row':'')+'"><td><b>Window '+i+'</b></td><td>'+esc(assigned)+'</td><td>'+esc(recruiter)+'</td><td><span class="window-state '+(t?'busy':'')+'">'+(t?'Serving '+esc(t.queueNo):'Available')+'</span></td><td class="actions-cell staff-window-actions">'+
         '<button class="btn sm primary" data-open-window="'+i+'" type="button">Open</button>'+
         '<button class="btn sm" data-edit-win="'+i+'" type="button"'+(!COMPATIBLE.has(S.version)?' disabled':'')+'>Edit</button>'+
-        (office.admin?'<button class="btn sm danger" data-delete-win="'+i+'" type="button"'+(!COMPATIBLE.has(S.version)||!canDelete||n<=1?' disabled':'')+' title="'+(!canDelete?'Complete this or later active windows first':'Delete window immediately')+'">Delete</button>':'')+'</td></tr>';
+        '<button class="btn sm danger" data-delete-win="'+i+'" type="button"'+(!COMPATIBLE.has(S.version)||!canDelete||n<=1?' disabled':'')+' title="'+(onlyPrecheck.length===1&&onlyPrecheck[0]===i?'Keep one Pre-check window':!canDelete?'Complete this or later active windows first':'Delete window immediately')+'">Delete</button></td></tr>';
     }).join('');
     $('staffWins').innerHTML='<div class="table-wrap"><table><thead><tr><th>Window</th><th>Assigned transaction</th><th>Recruiter</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+(
       rows||'<tr><td colspan="5" class="empty">'+(connectionHealthy?'No windows available. Add a window in Staff Console.':'Waiting for saved service windows from MySQL service.')+'</td></tr>'
@@ -449,10 +449,10 @@ function queueTables(){
       const pdf=completedPdfStatus.get(String(x.ticketId))||{status:isPdfEligible(x)?'Checking…':'Not eligible',available:false};
       const selectable=key==='completed'&&isPdfEligible(x)&&pdf.available;
       const extra=key==='done'?'<td>'+esc(x.precheckedBy||'—')+'</td>':
-        key==='completed'?'<td>'+esc(x.precheckedBy||'—')+'</td><td>'+esc(x.recruiter||'—')+'</td><td class="completed-remarks">'+esc(x.remarks||'—')+'</td><td><button type="button" class="btn sm ghost" data-doc-upload="'+esc(x.ticketId)+'">Upload</button></td><td class="pdf-select-cell"><input type="checkbox" data-pdf-select value="'+esc(x.ticketId)+'" aria-label="Select '+esc(x.queueNo)+' for PDF"'+(selectable?'':' disabled')+(completedPdfSelection.has(String(x.ticketId))?' checked':'')+'></td><td>'+(pdf.url?'<a href="'+esc(pdf.url)+'" target="_blank" rel="noopener">Generated</a>':esc(pdf.status))+'</td>':'';
+        key==='completed'?'<td>'+esc(x.precheckedBy||'—')+'</td><td>'+esc(x.recruiter||'—')+'</td><td class="completed-remarks">'+esc(x.remarks||'—')+'</td><td><button type="button" class="btn sm ghost" data-view-completed="'+esc(x.ticketId)+'">View</button></td><td class="pdf-select-cell"><input type="checkbox" data-pdf-select value="'+esc(x.ticketId)+'" aria-label="Select '+esc(x.queueNo)+' for PDF"'+(selectable?'':' disabled')+(completedPdfSelection.has(String(x.ticketId))?' checked':'')+'></td><td>'+(pdf.url?'<a href="'+esc(pdf.url)+'" target="_blank" rel="noopener">Generated</a>':esc(pdf.status))+'</td><td><button type="button" class="btn sm primary" data-doc-upload="'+esc(x.ticketId)+'" aria-label="Upload PDF or JPG for '+esc(x.queueNo)+'">Upload PDF / JPG</button></td>':'';
       return '<tr>'+base+extra+'</tr>';
     }).join('');
-    const columns=key==='completed'?11:key==='done'?6:5;
+    const columns=key==='completed'?12:key==='done'?6:5;
     const emptyText=key==='wait'?'waiting':key==='done'?'done Pre-check':'completed';
     $(bodyId).innerHTML=rows.length?cells:'<tr><td colspan="'+columns+'" class="empty">No '+emptyText+' applicants or members.</td></tr>';
     $(label+'Showing').textContent='Showing '+(count?p*size+1:0)+'–'+Math.min((p+1)*size,count)+' of '+count;
@@ -1391,14 +1391,15 @@ $('staffWins').addEventListener('click',e=>{
  const button=e.target.closest('[data-doc-view]')
  if(button)void openApplicantDocuments(button.dataset.docView,false)
 });
-$('onlineQueueRefresh').onclick=()=>void refreshOnlineQueue(true);
 $('onlineQueueBody').addEventListener('click',event=>{
   const button=event.target.closest('[data-online-view]');
   if(button)void openApplicantDocuments(button.dataset.onlineView,false);
 });
 $('ct').addEventListener('click',event=>{
+  const view=event.target.closest('[data-view-completed]');
+  if(view)return void openApplicantDocuments(view.dataset.viewCompleted,false);
   const button=event.target.closest('[data-doc-upload]');
-  if(button)void openApplicantDocuments(button.dataset.docUpload,true);
+  if(button)void openApplicantDocuments(button.dataset.docUpload,true,button.closest('tr').querySelector('b').textContent);
 });
 const full=$('fullscreen');
 function reflect(){full.setAttribute('aria-pressed',document.fullscreenElement===$('display')?'true':'false')}
