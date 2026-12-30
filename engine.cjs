@@ -6,6 +6,7 @@ function seed(){
 }
 if(!data.QUEUE)seed()
 if(data.day!==day_()){
+ data.generatedPdfs={}
  data.day=day_()
  data.QUEUE=[QH]
  data.WINDOWS=data.WINDOWS.map((r,i)=>i?[i]:WH)

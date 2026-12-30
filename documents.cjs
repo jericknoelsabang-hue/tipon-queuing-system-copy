@@ -80,4 +80,18 @@ async function handle(c,o,data,b){
  await saveProfile(c,o,id,updated)
  return {photoUrl:updated['Photo URL'],signatureUrl:updated['Signature URL']}
 }
-module.exports={fields,profile,handle,upload,saveProfile}
+async function generate(c,office,row,previous){
+ const id=row[0],file=previous||randomUUID()
+ const profile=await fetchOne(c,office.id,id,'profile')
+ const answers=profile?JSON.parse(profile.body.toString()):{}
+ const media=[]
+ for(const key of ['Photo URL','Signature URL']){
+  if(!answers[key])continue
+  const image=await fetchOne(c,office.id,id,answers[key])
+  if(image&&['image/jpeg','image/png'].includes(image.mime))media.push([key.split(' ')[0],image.body])
+ }
+ const pdf=await require('./applicant-pdf.cjs')(row,answers,office,media)
+ await store(c,office.id,id,file,'TIPON-'+row[3]+'.pdf','application/pdf',pdf)
+ return file
+}
+module.exports={generate,fields,profile,handle,upload,saveProfile}

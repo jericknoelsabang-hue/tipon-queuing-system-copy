@@ -5,7 +5,6 @@ const C=window.TIPON_CONFIG||{}, $=id=>document.getElementById(id);
 const office=window.office;
 window.onlineRequest=async(action,params={})=>{
  if(action==='listPdfTemplates')return []
- if(action==='getPdfStatuses')return Object.fromEntries(params.tickets.map(x=>[x.ticketId,{status:'—',available:false}]))
  const result=await jp(action,params)
  if(result?.ok===false)throw Error(result.error)
  return result
@@ -31,8 +30,8 @@ let lastGuideCue=null,guideDirty=false;let armed=localStorage.getItem('tqSound')
 let remarksTimer=null,remarksSaveQueue=Promise.resolve(),remarksDraft={ticketId:'',value:''},remarksSaved={ticketId:'',value:''},remarksQueued={ticketId:'',value:''};
 let onlineApplications=[],onlineQueueLoading=false,onlineQueueLastLoaded=0,onlineQueueError='';
 const tiponFormSaved=new Map(),tiponFormChecks=new Set();
-const completedPdfStatus=new Map(),completedPdfSelection=new Set();
-let completedFilterDate='',completedFilterTransaction='',pdfStatusRequest='';
+const completedPdfSelection=new Set();
+let completedFilterDate='',completedFilterTransaction='',pdfBusy=false;
 let pdfTemplateRevision=0;
 let pdfTemplates=[],pdfTemplatesLoadedAt=0,pdfTemplatesLoadPromise=null;
 const queueBoards={};
@@ -446,10 +445,10 @@ function queueTables(){
     const label=key==='wait'?'wait':key==='done'?'precheckDone':'completed';
     const cells=rows.map(x=>{
       const base='<td>'+esc(dateDisplay(x))+'</td><td><b>'+esc(x.queueNo)+'</b></td><td>'+esc(x.name)+'</td><td>'+esc(x.transactionName)+'</td><td>'+esc(x.position)+'</td>';
-      const pdf=completedPdfStatus.get(String(x.ticketId))||{status:isPdfEligible(x)?'Checking…':'Not eligible',available:false};
-      const selectable=key==='completed'&&isPdfEligible(x)&&pdf.available;
+      const selectable=key==='completed'&&isPdfEligible(x);
+      const pdfLabel=x.pdfFile?'Generated':selectable?'Ready':'Not eligible';
       const extra=key==='done'?'<td>'+esc(x.precheckedBy||'—')+'</td>':
-        key==='completed'?'<td>'+esc(x.precheckedBy||'—')+'</td><td>'+esc(x.recruiter||'—')+'</td><td class="completed-remarks">'+esc(x.remarks||'—')+'</td><td><button type="button" class="btn sm ghost" data-view-completed="'+esc(x.ticketId)+'">View</button></td><td class="pdf-select-cell"><input type="checkbox" data-pdf-select value="'+esc(x.ticketId)+'" aria-label="Select '+esc(x.queueNo)+' for PDF"'+(selectable?'':' disabled')+(completedPdfSelection.has(String(x.ticketId))?' checked':'')+'></td><td>'+(pdf.url?'<a href="'+esc(pdf.url)+'" target="_blank" rel="noopener">Generated</a>':esc(pdf.status))+'</td><td><button type="button" class="btn sm primary" data-doc-upload="'+esc(x.ticketId)+'" aria-label="Upload PDF or JPG for '+esc(x.queueNo)+'">Upload PDF / JPG</button></td>':'';
+        key==='completed'?'<td>'+esc(x.precheckedBy||'—')+'</td><td>'+esc(x.recruiter||'—')+'</td><td class="completed-remarks">'+esc(x.remarks||'—')+'</td><td><button type="button" class="btn sm ghost" data-view-completed="'+esc(x.ticketId)+'">View</button></td><td class="pdf-select-cell"><input type="checkbox" data-pdf-select value="'+esc(x.ticketId)+'" aria-label="Select '+esc(x.queueNo)+' for PDF"'+(selectable?'':' disabled')+(completedPdfSelection.has(String(x.ticketId))?' checked':'')+'></td><td>'+pdfLabel+'</td><td><button type="button" class="btn sm primary" data-doc-upload="'+esc(x.ticketId)+'" aria-label="Upload PDF or JPG for '+esc(x.queueNo)+'">Upload PDF / JPG</button></td>':'';
       return '<tr>'+base+extra+'</tr>';
     }).join('');
     const columns=key==='completed'?12:key==='done'?6:5;
@@ -464,37 +463,40 @@ function queueTables(){
   const allCompleted=S.completed||[];
   const filtered=allCompleted.filter(ticket=>(!completedFilterDate||String(ticket.date||ticket.createdAt||'').slice(0,10)===completedFilterDate)&&(!completedFilterTransaction||String(ticket.transaction||'').toUpperCase()===completedFilterTransaction));
   completedPage=make(filtered,completedPage,'completed','ct');
-  requestCompletedPdfStatuses(filtered);
   bindCompletedPdfControls(filtered);
 }
 function filteredCompleted(){return(S.completed||[]).filter(ticket=>(!completedFilterDate||String(ticket.date||ticket.createdAt||'').slice(0,10)===completedFilterDate)&&(!completedFilterTransaction||String(ticket.transaction||'').toUpperCase()===completedFilterTransaction))}
 function isPdfEligible(ticket){return ['NH','RH'].includes(String(ticket?.transaction||'').toUpperCase())&&new RegExp('^(?:OL)?'+String(ticket.transaction).toUpperCase()+'[-_]').test(String(ticket?.queueNo||''))}
-async function requestCompletedPdfStatuses(tickets){
- const eligible=tickets.filter(isPdfEligible),signature=JSON.stringify(eligible.map(ticket=>ticket.ticketId));
- if(!eligible.length||signature===pdfStatusRequest||typeof window.onlineRequest!=='function')return;
- pdfStatusRequest=signature;
- try{const result=await window.onlineRequest('getPdfStatuses',{tickets:eligible.map(ticket=>({ticketId:ticket.ticketId,queueNo:ticket.queueNo,transaction:ticket.transaction}))});
-  Object.entries(result||{}).forEach(([id,value])=>completedPdfStatus.set(id,value));
-  tableSignature.completed='';queueTables();
- }catch(error){pdfStatusRequest='';const status=$('completedPdfStatus');if(status)status.textContent='PDF status could not be refreshed: '+String(error?.message||error)}
-}
 function bindCompletedPdfControls(filtered){
- const all=$('completedSelectAll'),generate=$('generateCompletedPdfs');if(!all||!generate)return;
- const eligible=filtered.filter(ticket=>isPdfEligible(ticket)&&completedPdfStatus.get(String(ticket.ticketId))?.available);
- all.checked=Boolean(eligible.length&&eligible.every(ticket=>completedPdfSelection.has(String(ticket.ticketId))));
- all.disabled=!eligible.length;
- generate.disabled=!completedPdfSelection.size||!connectionHealthy;
- all.onchange=()=>{eligible.forEach(ticket=>all.checked?completedPdfSelection.add(String(ticket.ticketId)):completedPdfSelection.delete(String(ticket.ticketId)));tableSignature.completed='';queueTables()};
+ const all=$('completedSelectAll'),generate=$('generateCompletedPdfs'),status=$('completedPdfStatus')
+ const eligible=filtered.filter(isPdfEligible)
+ const selected=eligible.filter(t=>completedPdfSelection.has(t.ticketId))
+ all.checked=!!eligible.length&&selected.length===eligible.length
+ all.indeterminate=!!selected.length&&!all.checked
+ all.disabled=pdfBusy||!eligible.length
+ generate.disabled=pdfBusy||!selected.length||!connectionHealthy
+ generate.textContent=pdfBusy?'Generating…':'Generate PDF'+(selected.length?' ('+selected.length+')':'')
+ all.onchange=()=>{
+  for(const t of eligible)all.checked?completedPdfSelection.add(t.ticketId):completedPdfSelection.delete(t.ticketId)
+  tableSignature.completed='';queueTables()
+ }
  generate.onclick=async()=>{
-  const tickets=(S.completed||[]).filter(ticket=>completedPdfSelection.has(String(ticket.ticketId)));
-  if(!tickets.length)return;
-  generate.disabled=true;generate.textContent='Generating…';$('completedPdfStatus').textContent='Generating PDFs in Google Drive…';
-  try{const result=await window.onlineRequest('generatePdfs',{tickets:tickets.map(ticket=>({ticketId:ticket.ticketId,queueNo:ticket.queueNo,transaction:ticket.transaction}))});
-   (result?.generated||[]).forEach(item=>{completedPdfStatus.set(item.ticketId,{status:'Generated',url:item.url,available:false});completedPdfSelection.delete(item.ticketId)});
-   $('completedPdfStatus').textContent=(result?.generated||[]).length+' PDF(s) generated and saved to Google Drive.';tableSignature.completed='';queueTables();
-  }catch(error){$('completedPdfStatus').textContent=String(error?.message||error||'PDF generation failed.');}
-  finally{generate.textContent='Generate PDF';generate.disabled=!completedPdfSelection.size||!connectionHealthy}
- };
+  if(pdfBusy||!selected.length)return
+  pdfBusy=true
+  bindCompletedPdfControls(filtered)
+  let done=0
+  try{
+   for(const t of selected){
+    status.textContent='Generating '+t.queueNo+' · '+(done+1)+' of '+selected.length
+    const response=await window.onlineRequest('generateApplicantPdf',{id:t.ticketId})
+    if(!response.file)throw Error('PDF was not saved.')
+    t.pdfFile=response.file
+    completedPdfSelection.delete(t.ticketId);done++
+   }
+   status.textContent=done+' PDF(s) saved. Open View under Documents to preview or download.'
+  }catch(e){status.textContent=done+' saved. '+e.message}
+  finally{pdfBusy=false;tableSignature.completed='';queueTables()}
+ }
 }
 function setupTables(){
   const connected=Boolean(S.version),writable=COMPATIBLE.has(S.version);
@@ -1384,8 +1386,8 @@ $('sound').onclick=()=>{
  status('Sound and voice announcements enabled on this device. Queue calls will be spoken three times.','ok');
 };
 $('backToWindows').onclick=()=>openStaffWindow(0);
-$('completedDateFilter').addEventListener('change',()=>{completedFilterDate=$('completedDateFilter').value;completedPage=0;pdfStatusRequest='';tableSignature.completed='';queueTables()});
-$('completedTransactionFilter').addEventListener('change',()=>{completedFilterTransaction=$('completedTransactionFilter').value;completedPage=0;pdfStatusRequest='';tableSignature.completed='';queueTables()});
+$('completedDateFilter').addEventListener('change',()=>{completedFilterDate=$('completedDateFilter').value;completedPage=0;completedPdfSelection.clear();tableSignature.completed='';queueTables()});
+$('completedTransactionFilter').addEventListener('change',()=>{completedFilterTransaction=$('completedTransactionFilter').value;completedPage=0;completedPdfSelection.clear();tableSignature.completed='';queueTables()});
 $('ct').addEventListener('change',event=>{const input=event.target.closest('[data-pdf-select]');if(!input)return;if(input.checked)completedPdfSelection.add(input.value);else completedPdfSelection.delete(input.value);bindCompletedPdfControls(filteredCompleted())});
 $('staffWins').addEventListener('click',e=>{
  const button=e.target.closest('[data-doc-view]')

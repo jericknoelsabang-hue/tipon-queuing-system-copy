@@ -158,10 +158,17 @@ app.post('/api',limit,express.json({limit:'15mb'}),async(req,res)=>{
   check(office,publicCall?'Scan your office QR code.':'Please sign in again.',publicCall?400:401)
   if(!publicCall){
    check(office.id===p.office,'Office changed. Sign in again.',401)
-   if(!who.admin)check(['deleteWindow','addWindow','saveWindow','getDocuments','download','uploadDocuments','getTiponForm','tiponFormStatus','saveTiponForm','health','state','stopVoice','onlineList','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide','setQueueGuide','announcementChunk','setAnnouncement','addTx','editTx','deleteTx','restoreTx'].includes(p.action),'Admin access required.',403)
+   if(!who.admin)check(['deleteWindow','addWindow','saveWindow','generateApplicantPdf','getDocuments','download','uploadDocuments','getTiponForm','tiponFormStatus','saveTiponForm','health','state','stopVoice','onlineList','call','recall','transfer','complete','donePrecheck','completePrecheck','saveRemarks','playQueueGuide','setQueueGuide','announcementChunk','setAnnouncement','addTx','editTx','deleteTx','restoreTx'].includes(p.action),'Admin access required.',403)
    if(p.batch)p.batch=office.id+'_'+p.batch
   }
   const data=db.queues[office.id]
+  if(p.action==='generateApplicantPdf'){
+   const row=data.QUEUE?.find(r=>r[0]===p.id)
+   check(row?.[8]==='COMPLETED'&&['NH','RH'].includes(row[4]),'Select a completed New Hire or Rehire ticket.')
+   const file=await documents.generate(conn,office,row,data.generatedPdfs?.[p.id])
+   ;(data.generatedPdfs??={})[p.id]=file
+   return {ok:true,file}
+  }
   if(['getDocuments','download','uploadDocuments','getTiponForm','tiponFormStatus','saveTiponForm'].includes(p.action))return documents.handle(conn,office.id,data,req.body)
   let answer
   if(p.action==='onlineList'){
@@ -208,6 +215,7 @@ app.post('/api',limit,express.json({limit:'15mb'}),async(req,res)=>{
    data.QUEUE_GUIDE_LAST_PLAY=0
    answer={ok:true,cue}
   }else answer=run(data,p)
+  if(answer.state?.completed)for(const ticket of answer.state.completed)ticket.pdfFile=data.generatedPdfs?.[ticket.ticketId]||''
   if(!read){
    check(answer.ok,answer.error||'Queue action failed.')
    for(const event of data.QUEUE_HISTORY.splice(1)){

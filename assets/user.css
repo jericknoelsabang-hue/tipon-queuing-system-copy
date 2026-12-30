@@ -52,3 +52,38 @@ body{background:#f3f7fb;font-family:Inter,"Segoe UI",system-ui,sans-serif}
 #applicantDocuments::backdrop{background:#06274788}
 #applicantDocuments form:not([hidden]){margin-top:18px;padding:18px;background:#f2f8fc;border:1px dashed #a8c9de;border-radius:14px}
 #applicantDocuments input[type=file]{width:100%;background:white;padding:12px}
+
+/* Keep header and row cells on the same column grid. */
+:is(#staffWins,#setup,.queue-table-card) .table-wrap{overflow-x:auto;border-radius:12px}
+:is(#staffWins,#setup,.queue-table-card) table{width:100%;border-spacing:0}
+:is(#staffWins,#setup,.queue-table-card) table :is(th,td){vertical-align:middle;padding:14px 16px;line-height:1.45;text-align:left;overflow-wrap:anywhere;box-sizing:border-box}
+:is(#staffWins,#setup) table{table-layout:fixed;min-width:720px}
+#staffWins table{min-width:880px}
+#staffWins th:first-child,#setup th:first-child{width:14%}
+#staffWins th:nth-child(2){width:24%}
+#staffWins th:nth-last-child(2),#setup th:nth-last-child(2){width:19%}
+#staffWins th:last-child{width:280px}
+#setup th:last-child{width:210px}
+#staff #staffWins .staff-window-actions,#setup #setupTx .actions-cell{display:table-cell;white-space:nowrap}
+:is(#staffWins,#setup) tr>:is(:last-child,:nth-last-child(2)){text-align:center}
+#staffWins .actions-cell .btn,#setup #setupTx .actions-cell .btn{margin:0 4px;min-width:65px;min-height:36px;padding:8px 11px;vertical-align:middle}
+#staff :is(#queuePrecheckDoneCard,#queueWaitingCard,#queueOnlineCard) table{table-layout:fixed;min-width:830px}
+#staff :is(#queuePrecheckDoneCard,#queueWaitingCard,#queueOnlineCard) th:nth-child(1){width:15%}
+#staff :is(#queuePrecheckDoneCard,#queueWaitingCard,#queueOnlineCard) th:nth-child(2){width:15%}
+#staff :is(#queuePrecheckDoneCard,#queueWaitingCard,#queueOnlineCard) th:nth-child(3){width:21%}
+#staff :is(#queuePrecheckDoneCard,#queueWaitingCard,#queueOnlineCard) th:nth-child(4){width:17%}
+#staff .queue-table-card td.empty{padding:24px;text-align:center;background:#f6fafd;color:#547082}
+#staff #queueCompletedCard tr>:nth-child(n+9){text-align:center}
+#queueCompletedCard .completed-toolbar{display:grid;grid-template-columns:repeat(2,minmax(165px,235px)) 1fr auto;gap:16px;align-items:end;padding:16px}
+#queueCompletedCard .completed-toolbar .field{display:grid;gap:7px;min-width:0;margin:0}
+#queueCompletedCard .completed-toolbar :is(input[type=date],select,.completed-select-all,button){box-sizing:border-box;margin:0;height:46px;min-height:46px}
+#queueCompletedCard .completed-toolbar :is(input[type=date],select){width:100%;min-width:0;padding:0 12px}
+#queueCompletedCard .completed-toolbar button{min-width:165px;justify-content:center}
+#completedPdfStatus:empty{display:none}
+#queueCompletedCard .table-wrap{margin-top:16px}
+#queueCompletedCard input[type=checkbox]{margin:0;vertical-align:middle}
+@media(max-width:920px){
+ #queueCompletedCard .completed-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ #queueCompletedCard .completed-toolbar button{min-width:0;width:100%}
+}
+@media(max-width:480px){#queueCompletedCard .completed-toolbar{grid-template-columns:1fr}}
